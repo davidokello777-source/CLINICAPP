@@ -153,6 +153,16 @@ tr.emg-row td:first-child::before{content:'🚨 ';}
   .pit th{background:#1e3a8a;color:#fff;padding:6px 8px;text-align:left;}
   .pit td{padding:5px 8px;border-bottom:1px solid #e2e8f0;}
 }
+.ph-bar{height:8px;background:#38bdf8;margin-bottom:10px;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+.ph-row{display:flex;align-items:center;gap:14px;}
+.ph-info{flex:1;min-width:0;}
+.ph-name{font-size:19px;font-weight:800;color:#0284c7;line-height:1.2;margin-bottom:3px;}
+.ph-sm{font-size:10px;color:#555;line-height:1.5;}
+.ph-side{display:flex;align-items:flex-start;gap:10px;margin-left:auto;text-align:right;}
+.ph-date{font-size:11px;color:#334155;white-space:nowrap;padding-top:2px;}
+.ph-qr{text-align:center;}
+.ph-title{text-align:center;font-size:20px;font-weight:800;color:#0f172a;text-transform:uppercase;margin:14px 0 8px;}
+.ph-rule{border-bottom:2px solid #38bdf8;margin-bottom:12px;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
 .lab-hl{background:#bfdbfe;color:#1e3a8a;font-weight:800;padding:4px 8px;border-radius:4px;border-left:5px solid #2563eb;margin-bottom:6px;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
 .cons-hl{background:#bbf7d0;color:#14532d;font-weight:800;padding:4px 8px;border-radius:4px;border-left:5px solid #16a34a;margin-bottom:6px;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
 .rad-hl{background:#e5e7eb;color:#374151;font-weight:800;padding:4px 8px;border-radius:4px;border-left:5px solid #6b7280;margin-bottom:6px;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
@@ -5659,7 +5669,7 @@ function _buildVisitReportHTML(v,opt){
     ${cl.fsh?`<div style="margin-bottom:8px;"><b class="cons-hl">(FSH)</b> <div style="margin-top:3px;padding-left:10px;">${cl.fsh}</div></div>`:''}
     ${cl.drugHx||cl.allergies?`<div style="margin-bottom:8px;"><b>DRUG HISTORY:</b><div style="margin-top:3px;padding-left:10px;">${cl.drugHx||'—'}</div><b>ALLERGIES:</b> ${cl.allergies||'None known'}</div>`:''}
     ${cl.diffDx?`<div style="margin-bottom:8px;"><b>DIFFERENTIAL DIAGNOSIS:</b><div style="margin-top:3px;padding-left:10px;">${cl.diffDx}</div></div>`:''}
-    ${opt.labs!==false&&(v.labs||[]).filter(l=>l.name).length?`<div style="margin-bottom:8px;"><b class="lab-hl">(Ix)</b><table class="pit pit-lab"><tr><th>Test</th><th>Result</th><th>Status</th></tr>${(v.labs||[]).filter(l=>l.name).map(l=>`<tr><td>${l.name}</td><td>${labReleased(l)?l.result:(l.done?'Awaiting lab release':'Pending')}</td><td>${labReleased(l)?'Done':(l.done?'Awaiting release':'Pending')}</td></tr>`).join('')}</table><div class="lab-disc">${LAB_DISCLAIMER}</div></div>`:''}
+    ${opt.labs!==false&&(v.labs||[]).filter(l=>l.name).length?`<div style="margin-bottom:8px;"><b class="lab-hl">(Ix)</b><table class="pit pit-lab"><tr><th>Test</th><th>Result</th><th>Status</th></tr>${(v.labs||[]).filter(l=>l.name).map(l=>`<tr><td>${l.name}</td><td>${isLabUser()?(labReleased(l)?l.result:(l.done?'Awaiting lab release':'Pending')):(labReleased(l)?'Issued by the Laboratory':(l.done?'Awaiting lab release':'Pending'))}</td><td>${labReleased(l)?'Done':(l.done?'Awaiting release':'Pending')}</td></tr>`).join('')}</table>${isLabUser()?`<div class="lab-disc">${LAB_DISCLAIMER}</div>`:''}</div>`:''}
     ${opt.rad!==false&&(v.radiology||[]).filter(r=>r.name).length?`<div style="margin-bottom:8px;"><b class="rad-hl">(Rad)</b><table class="pit pit-rad"><tr><th>Procedure</th><th>Impression</th><th>Status</th></tr>${(v.radiology||[]).filter(r=>r.name).map(r=>{
       // Extract only the IMPRESSION section from the full report text
       let impression = 'Pending';
@@ -10704,25 +10714,23 @@ function loadFacilitySettingsUI(){
 function printHeader(subtitle){
   const _lg=typeof _LOGO_B64!=='undefined'?_LOGO_B64:'';
   const fac=_getFacilitySettings();
-  const facName=(fac.name||'TALI MEDICALS INTERNATIONAL').toUpperCase();
+  const facName=fac.name||'Tali Medicals International';
   const tagline=fac.tagline||'Care with Purpose. Healing with Love.';
-  const facAddr=fac.address?`<div style="font-size:9px;color:#555;">${fac.address}</div>`:'';
-  const facPhone=fac.phone?`<div style="font-size:9px;color:#555;">📞 ${fac.phone}${fac.email?' | ✉ '+fac.email:''}</div>`:'';
+  const facAddr=fac.address?`<div class="ph-sm">${fac.address}</div>`:'';
+  const facContact=(fac.phone||fac.email)?`<div class="ph-sm">${fac.phone?'Tel: '+fac.phone:''}${fac.phone&&fac.email?' | ':''}${fac.email||''}</div>`:'';
+  const today=new Date().toLocaleDateString('en-CA');
   return `<img class="wm-logo" src="${_lg}" alt="">
-  <div class="print-2col">
-    <div class="print-left">
-      <img class="print-logo-main" src="${_lg}" alt="${facName}">
-      <div style="font-size:11px;color:#1e3a8a;font-weight:700;margin-top:2px;">${facName}</div>
-      <div style="font-size:10px;color:#555;font-style:italic;">${tagline}</div>
-      ${facAddr}${facPhone}
-      <div style="font-size:11px;color:#475569;font-weight:700;margin-top:4px;">${subtitle}</div>
+  <div class="ph-bar"></div>
+  <div class="ph-row">
+    <img class="print-logo-main" src="${_lg}" alt="${facName}">
+    <div class="ph-info"><div class="ph-name">${facName}</div><div class="ph-sm" style="font-style:italic;color:#0369a1;margin-bottom:2px;">${tagline}</div>${facAddr}${facContact}</div>
+    <div class="ph-side">
+      <div class="ph-date">Date: ${today}</div>
+      <div class="ph-qr"><div id="qr-print" style="width:80px;height:80px;margin-left:auto;"></div><div class="ph-sm" style="margin-top:2px;">Scan for Patient Feedback</div></div>
     </div>
-    <div class="print-right">
-      <div style="font-size:9px;color:#888;margin-bottom:4px;">Scan for Patient Feedback</div>
-      <div id="qr-print" style="width:80px;height:80px;margin-left:auto;"></div>
-      <div style="font-size:9px;color:#888;margin-top:3px;">HIMS v3.3</div>
-    </div>
-  </div>`;
+  </div>
+  <div class="ph-title">${subtitle}</div>
+  <div class="ph-rule"></div>`;
 }
 function printFooter(){
   const _lg=typeof _LOGO_B64!=='undefined'?_LOGO_B64:'';
