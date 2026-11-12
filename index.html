@@ -153,7 +153,15 @@ tr.emg-row td:first-child::before{content:'🚨 ';}
   .pit th{background:#1e3a8a;color:#fff;padding:6px 8px;text-align:left;}
   .pit td{padding:5px 8px;border-bottom:1px solid #e2e8f0;}
 }
-.lab-hl{background:#dbeafe;color:#1e3a8a;font-weight:800;padding:4px 8px;border-radius:4px;border-left:4px solid #1e3a8a;margin-bottom:6px;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+.lab-hl{background:#bfdbfe;color:#1e3a8a;font-weight:800;padding:4px 8px;border-radius:4px;border-left:5px solid #2563eb;margin-bottom:6px;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+.cons-hl{background:#bbf7d0;color:#14532d;font-weight:800;padding:4px 8px;border-radius:4px;border-left:5px solid #16a34a;margin-bottom:6px;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+.rad-hl{background:#e5e7eb;color:#374151;font-weight:800;padding:4px 8px;border-radius:4px;border-left:5px solid #6b7280;margin-bottom:6px;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+b.lab-hl,b.cons-hl,b.rad-hl{display:inline-block;}
+.pit th{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+.pit-lab th{background:#2563eb!important;}.pit-rad th{background:#6b7280!important;}
+.cons-step-panel .ch{background:#dcfce7!important;border-left:5px solid #16a34a;}
+.cons-step-panel .abbr-hdr{color:#166534;}
+.print-logo-main{height:90px;width:auto;max-width:100%;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
 .lab-disc{font-size:11px;color:#475569;font-style:italic;border-top:1px dashed #94a3b8;margin-top:8px;padding-top:5px;}
 .lab-stage{font-size:10px;font-weight:700;padding:1px 7px;border-radius:9px;display:inline-block;margin-left:3px;}
 .ls-entered{background:#fef3c7;color:#92400e;}.ls-verified{background:#dbeafe;color:#1e40af;}.ls-released{background:#d1fae5;color:#065f46;}
@@ -190,7 +198,7 @@ tr.emg-row td:first-child::before{content:'🚨 ';}
   display:flex;align-items:center;gap:10px;
   flex-shrink:0;
 }
-.sb-logo img{height:34px;width:auto;flex-shrink:0;}
+.sb-logo img{height:46px;width:auto;flex-shrink:0;}
 .sb-title{color:#fff;font-size:12px;font-weight:800;letter-spacing:.04em;line-height:1.4;}
 
 /* Nav inside sidebar */
@@ -5038,7 +5046,7 @@ function viewVisitRecord(vid){
   document.getElementById('lab-res-panel').style.display=labsWithRes.length?'block':'none';
   document.getElementById('rad-res-panel').style.display=radWithRes.length?'block':'none';
   document.getElementById('lab-res-display').innerHTML=labDocHtml(v);{const _b=document.getElementById('lab-pdf-btn');if(_b)_b.style.display=isLabUser()?'':'none';}
-  if(radWithRes.length)document.getElementById('rad-res-display').innerHTML=radWithRes.map(r=>`<div class="lrc" style="border-color:var(--pu);"><b>${r.name}</b><div style="margin-top:3px;white-space:pre-wrap;">${r.result}</div><div style="font-size:11px;color:var(--mu);margin-top:2px;">${r.resultTime} — ${r.resultBy}</div></div>`).join('');
+  if(radWithRes.length)document.getElementById('rad-res-display').innerHTML=radWithRes.map(r=>`<div class="lrc" style="border-color:#6b7280;"><div class="rad-hl">${r.name}</div><div style="margin-top:3px;white-space:pre-wrap;">${r.result}</div><div style="font-size:11px;color:var(--mu);margin-top:2px;">${r.resultTime} — ${r.resultBy}</div></div>`).join('');
   document.getElementById('lab-order-sec').style.display='none';
   selectedLabTests=new Set();
   renderLabCheckList(''); updateSelectedLabsDisplay(v);
@@ -5158,7 +5166,7 @@ function openCons(id){
   document.getElementById('lab-res-panel').style.display=labsWithRes.length?'block':'none';
   document.getElementById('rad-res-panel').style.display=radWithRes.length?'block':'none';
   document.getElementById('lab-res-display').innerHTML=labDocHtml(v);{const _b=document.getElementById('lab-pdf-btn');if(_b)_b.style.display=isLabUser()?'':'none';}
-  if(radWithRes.length)document.getElementById('rad-res-display').innerHTML=radWithRes.map(r=>`<div class="lrc" style="border-color:var(--pu);"><b>${r.name}</b><div style="margin-top:3px;white-space:pre-wrap;">${r.result}</div><div style="font-size:11px;color:var(--mu);margin-top:2px;">${r.resultTime} — ${r.resultBy}</div></div>`).join('');
+  if(radWithRes.length)document.getElementById('rad-res-display').innerHTML=radWithRes.map(r=>`<div class="lrc" style="border-color:#6b7280;"><div class="rad-hl">${r.name}</div><div style="margin-top:3px;white-space:pre-wrap;">${r.result}</div><div style="font-size:11px;color:var(--mu);margin-top:2px;">${r.resultTime} — ${r.resultBy}</div></div>`).join('');
   // Lab order section visibility
   document.getElementById('lab-order-sec').style.display=(v.consultType==='LAB_ONLY'||v.consultType==='RADIOLOGY')?'none':'block';
   // Build lab checkboxes
@@ -5641,18 +5649,18 @@ function _buildVisitReportHTML(v,opt){
       </div>
     </div>
     ${v.vitals?`<div style="margin-bottom:12px;"><b>VITALS:</b> ${[v.vitals.bp?'BP:'+v.vitals.bp:'',v.vitals.temp?'Temp:'+v.vitals.temp+'°C':'',v.vitals.weight?'Wt:'+v.vitals.weight+'kg':'',v.vitals.height?'Ht:'+v.vitals.height+'cm':'',v.vitals.pulse?'Pulse:'+v.vitals.pulse:'',v.vitals.spo2?'SpO2:'+v.vitals.spo2+'%':'',v.vitals.rr?'RR:'+v.vitals.rr:''].filter(Boolean).join(' | ')}${v.vitals.weight&&v.vitals.height?' | BMI:'+(v.vitals.weight/((v.vitals.height/100)*(v.vitals.height/100))).toFixed(1):''}</div>`:''}
-    ${cl.pc?`<div style="margin-bottom:8px;"><b>(PC) Presenting Complaints:</b>
+    ${cl.pc?`<div style="margin-bottom:8px;"><b class="cons-hl">(PC) Presenting Complaints:</b>
       <ol style="margin:4px 0 0 18px;padding:0;line-height:2;">
         ${cl.pc.split('\n').filter(l=>l.trim()).map(l=>`<li style="font-size:13px;">${l.replace(/^\d+\.\s*/,'')}</li>`).join('')}
       </ol></div>`:''}
-    ${cl.hpc?`<div style="margin-bottom:8px;"><b>(HPC)</b> <div style="margin-top:3px;padding-left:10px;">${cl.hpc}</div></div>`:''}
-    ${cl.pmh?`<div style="margin-bottom:8px;"><b>(PM/PSH)</b> <div style="margin-top:3px;padding-left:10px;">${cl.pmh}</div></div>`:''}
-    ${cl.obsGyn?`<div style="margin-bottom:8px;"><b>(O/G)</b> <div style="margin-top:3px;padding-left:10px;">${cl.lmp?'LMP: '+cl.lmp+' | ':''} ${cl.gravPara?'G/P: '+cl.gravPara+'<br>':''} ${cl.obsGyn}</div></div>`:''}
-    ${cl.fsh?`<div style="margin-bottom:8px;"><b>(FSH)</b> <div style="margin-top:3px;padding-left:10px;">${cl.fsh}</div></div>`:''}
+    ${cl.hpc?`<div style="margin-bottom:8px;"><b class="cons-hl">(HPC)</b> <div style="margin-top:3px;padding-left:10px;">${cl.hpc}</div></div>`:''}
+    ${cl.pmh?`<div style="margin-bottom:8px;"><b class="cons-hl">(PM/PSH)</b> <div style="margin-top:3px;padding-left:10px;">${cl.pmh}</div></div>`:''}
+    ${cl.obsGyn?`<div style="margin-bottom:8px;"><b class="cons-hl">(O/G)</b> <div style="margin-top:3px;padding-left:10px;">${cl.lmp?'LMP: '+cl.lmp+' | ':''} ${cl.gravPara?'G/P: '+cl.gravPara+'<br>':''} ${cl.obsGyn}</div></div>`:''}
+    ${cl.fsh?`<div style="margin-bottom:8px;"><b class="cons-hl">(FSH)</b> <div style="margin-top:3px;padding-left:10px;">${cl.fsh}</div></div>`:''}
     ${cl.drugHx||cl.allergies?`<div style="margin-bottom:8px;"><b>DRUG HISTORY:</b><div style="margin-top:3px;padding-left:10px;">${cl.drugHx||'—'}</div><b>ALLERGIES:</b> ${cl.allergies||'None known'}</div>`:''}
     ${cl.diffDx?`<div style="margin-bottom:8px;"><b>DIFFERENTIAL DIAGNOSIS:</b><div style="margin-top:3px;padding-left:10px;">${cl.diffDx}</div></div>`:''}
-    ${opt.labs!==false&&(v.labs||[]).filter(l=>l.name).length?`<div style="margin-bottom:8px;"><b>(Ix)</b><table class="pit"><tr><th>Test</th><th>Result</th><th>Status</th></tr>${(v.labs||[]).filter(l=>l.name).map(l=>`<tr><td>${l.name}</td><td>${labReleased(l)?l.result:(l.done?'Awaiting lab release':'Pending')}</td><td>${labReleased(l)?'Done':(l.done?'Awaiting release':'Pending')}</td></tr>`).join('')}</table><div class="lab-disc">${LAB_DISCLAIMER}</div></div>`:''}
-    ${opt.rad!==false&&(v.radiology||[]).filter(r=>r.name).length?`<div style="margin-bottom:8px;"><b>(Rad)</b><table class="pit"><tr><th>Procedure</th><th>Impression</th><th>Status</th></tr>${(v.radiology||[]).filter(r=>r.name).map(r=>{
+    ${opt.labs!==false&&(v.labs||[]).filter(l=>l.name).length?`<div style="margin-bottom:8px;"><b class="lab-hl">(Ix)</b><table class="pit pit-lab"><tr><th>Test</th><th>Result</th><th>Status</th></tr>${(v.labs||[]).filter(l=>l.name).map(l=>`<tr><td>${l.name}</td><td>${labReleased(l)?l.result:(l.done?'Awaiting lab release':'Pending')}</td><td>${labReleased(l)?'Done':(l.done?'Awaiting release':'Pending')}</td></tr>`).join('')}</table><div class="lab-disc">${LAB_DISCLAIMER}</div></div>`:''}
+    ${opt.rad!==false&&(v.radiology||[]).filter(r=>r.name).length?`<div style="margin-bottom:8px;"><b class="rad-hl">(Rad)</b><table class="pit pit-rad"><tr><th>Procedure</th><th>Impression</th><th>Status</th></tr>${(v.radiology||[]).filter(r=>r.name).map(r=>{
       // Extract only the IMPRESSION section from the full report text
       let impression = 'Pending';
       if(r.result){
@@ -5661,10 +5669,10 @@ function _buildVisitReportHTML(v,opt){
       }
       return`<tr><td>${r.name}</td><td>${impression}</td><td>${r.done?'Reported':'Pending'}</td></tr>`;
     }).join('')}</table></div>`:''}
-    ${cl.finalDx?`<div style="margin-bottom:8px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:5px;padding:9px;"><b>(Dx)</b> <span style="font-size:15px;">${cl.finalDx}</span></div>`:''}
-    ${cl.notes?`<div style="margin-bottom:8px;"><b>(Mx)</b> <div style="margin-top:3px;padding-left:10px;">${cl.notes}</div></div>`:''}
-    ${(cl.peGeneral||cl.peChest||cl.peAbdomen||cl.peCVS)?`<div style="margin-bottom:8px;"><b>(PE)</b> <table class="pit"><tr><th>System</th><th>Finding</th></tr>${[['General',cl.peGeneral],['Head/Neck',cl.peHead],['Respiratory',cl.peChest],['Cardiovascular',cl.peCVS],['Abdomen',cl.peAbdomen],['CNS',cl.peCNS],['Extremities',cl.peExtremities],['Skin',cl.peSkin],['Other',cl.peOther]].filter(x=>x[1]).map(x=>`<tr><td>${x[0]}</td><td>${x[1]}</td></tr>`).join('')}</table></div>`:''}
-    ${cl.recommendations?`<div style="margin-bottom:8px;background:#fffbeb;border:1px solid #fde68a;border-radius:5px;padding:9px;"><b>(Rec)</b> <div style="margin-top:4px;">${cl.recommendations}</div></div>`:''}
+    ${cl.finalDx?`<div style="margin-bottom:8px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:5px;padding:9px;"><b class="cons-hl">(Dx)</b> <span style="font-size:15px;">${cl.finalDx}</span></div>`:''}
+    ${cl.notes?`<div style="margin-bottom:8px;"><b class="cons-hl">(Mx)</b> <div style="margin-top:3px;padding-left:10px;">${cl.notes}</div></div>`:''}
+    ${(cl.peGeneral||cl.peChest||cl.peAbdomen||cl.peCVS)?`<div style="margin-bottom:8px;"><b class="cons-hl">(PE)</b> <table class="pit"><tr><th>System</th><th>Finding</th></tr>${[['General',cl.peGeneral],['Head/Neck',cl.peHead],['Respiratory',cl.peChest],['Cardiovascular',cl.peCVS],['Abdomen',cl.peAbdomen],['CNS',cl.peCNS],['Extremities',cl.peExtremities],['Skin',cl.peSkin],['Other',cl.peOther]].filter(x=>x[1]).map(x=>`<tr><td>${x[0]}</td><td>${x[1]}</td></tr>`).join('')}</table></div>`:''}
+    ${cl.recommendations?`<div style="margin-bottom:8px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:5px;padding:9px;"><b class="cons-hl">(Rec)</b> <div style="margin-top:4px;">${cl.recommendations}</div></div>`:''}
     ${opt.rx!==false&&(v.prescriptions||[]).filter(r=>r.name).length?`<div style="margin-bottom:8px;"><b>PRESCRIPTION:</b><table class="pit"><tr><th>Drug</th><th>Strength</th><th>Form.</th><th>Qty</th><th>Duration</th><th>Date</th><th>Patient Instructions</th></tr>${(v.prescriptions||[]).filter(r=>r.name).map(r=>`<tr><td>${r.name}</td><td>${r.strength||'—'}</td><td>${r.formulation||'—'}</td><td>${r.qty}</td><td>${r.duration||'—'}</td><td>${v.date}</td><td>${r.patientInstructions||'—'}</td></tr>`).join('')}</table></div>`:''}
     ${opt.procs!==false&&(v.procedures||[]).filter(p=>p.name).length?`<div style="margin-bottom:8px;">
       <b>PROCEDURES ORDERED:</b>
@@ -9512,7 +9520,7 @@ function openRadEntry(id){
     }).join('');
     return`<div style="margin-bottom:14px;background:var(--lt);border:1.5px solid var(--bd);border-radius:7px;padding:10px 12px;">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
-        <label style="margin:0;font-size:13px;font-weight:700;color:var(--p);">📡 ${r.name} ${payBadge(v)}</label>
+        <label class="rad-hl" style="margin:0;font-size:13px;text-transform:none;">📡 ${r.name} ${payBadge(v)}</label>
         <div style="display:flex;gap:6px;align-items:center;">
           <span style="font-size:11px;color:var(--mu);">Template:</span>
           <select id="rad-tpl-${i}" onchange="applyRadTemplate(${i})" style="width:auto;margin:0;font-size:12px;">${tplOptions}</select>
@@ -9567,7 +9575,7 @@ function printRadResults(id){
     </p>
     ${done.length?done.map(r=>`
       <div style="margin-bottom:12px;border:1px solid #e2e8f0;border-radius:6px;padding:10px;">
-        <h4 style="margin:0 0 6px 0;color:#1e3a8a;border-bottom:1px solid #e2e8f0;padding-bottom:4px;">${r.name}</h4>
+        <div class="rad-hl" style="font-size:14px;">${r.name}</div>
         <div style="white-space:pre-wrap;font-size:13px;line-height:1.7;">${r.result}</div>
         <div style="font-size:10px;color:#64748b;margin-top:5px;">${r.resultTime} &nbsp;|&nbsp; ${r.resultBy}</div>
       </div>`).join(''):'<p style="color:#64748b;">No completed radiology results.</p>'}
@@ -10703,7 +10711,7 @@ function printHeader(subtitle){
   return `<img class="wm-logo" src="${_lg}" alt="">
   <div class="print-2col">
     <div class="print-left">
-      <img src="${_lg}" style="height:52px;width:auto;" alt="${facName}">
+      <img class="print-logo-main" src="${_lg}" alt="${facName}">
       <div style="font-size:11px;color:#1e3a8a;font-weight:700;margin-top:2px;">${facName}</div>
       <div style="font-size:10px;color:#555;font-style:italic;">${tagline}</div>
       ${facAddr}${facPhone}
@@ -10722,7 +10730,7 @@ function printFooter(){
   const facName=(fac.name||'TALI MEDICALS INTERNATIONAL').toUpperCase();
   const tagline=fac.tagline||'Care with Purpose. Healing with Love.';
   return `<div style="display:flex;align-items:center;gap:10px;margin-top:16px;border-top:2px solid #1e3a8a;padding-top:9px;">
-    <img src="${_lg}" style="height:34px;width:auto;">
+    <img src="${_lg}" style="height:44px;width:auto;">
     <div style="font-size:10px;color:#555;"><i>${tagline}</i> | ${facName} | HIMS v3.3 | Printed: ${new Date().toLocaleString()}</div>
   </div>`;
 }
@@ -11827,7 +11835,7 @@ function openClinicalPeek(vid, caller){
     html+=`<div style="background:#f0fdf4;border-left:4px solid var(--a);border-radius:5px;padding:9px 12px;margin-bottom:8px;">
       <div style="font-size:11px;font-weight:700;color:var(--mu);text-transform:uppercase;margin-bottom:4px;">Diagnosis</div>
       ${cl.diffDx?`<div><b>(Diff Dx)</b> ${cl.diffDx}</div>`:''}
-      ${cl.finalDx?`<div style="margin-top:4px;font-size:14px;font-weight:700;color:var(--p);"><b>(Dx)</b> ${cl.finalDx}</div>`:''}
+      ${cl.finalDx?`<div style="margin-top:4px;font-size:14px;font-weight:700;color:var(--p);"><b class="cons-hl">(Dx)</b> ${cl.finalDx}</div>`:''}
     </div>`;
   }
 
