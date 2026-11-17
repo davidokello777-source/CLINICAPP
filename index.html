@@ -277,7 +277,9 @@ b.lab-hl,b.cons-hl,b.rad-hl{display:inline-block;}
 </style>
 
 <!-- PWA Meta Tags -->
-<meta name="theme-color" content="#1a4a6b">
+<meta name="theme-color" content="#1e3a8a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -296,32 +298,6 @@ document.addEventListener("DOMContentLoaded", function(){
   // Set apple-touch-icon to actual logo
   var appleIcon = document.querySelector('link[rel="apple-touch-icon"]');
   if(appleIcon) appleIcon.href = _LOGO_B64;
-  // Inject a PWA manifest with the real logo as icon
-  var manifestData = {
-    name: "TALI MEDICALS v3.3",
-    short_name: "TALI MEDICALS",
-    description: "Hospital Information Management System",
-    start_url: "./",
-    scope: "./",
-    display: "standalone",
-    orientation: "portrait-primary",
-    background_color: "#1e3a8a",
-    theme_color: "#1e3a8a",
-    categories: ["medical","health"],
-    icons: [
-      {src: _LOGO_B64, sizes: "192x192", type: "image/png", purpose: "any maskable"},
-      {src: _LOGO_B64, sizes: "512x512", type: "image/png", purpose: "any maskable"}
-    ]
-  };
-  var manifestBlob = new Blob([JSON.stringify(manifestData)], {type:'application/manifest+json'});
-  var manifestURL = URL.createObjectURL(manifestBlob);
-  var manifestLink = document.querySelector('link[rel="manifest"]');
-  if(manifestLink){ manifestLink.href = manifestURL; }
-  else {
-    var ml = document.createElement('link');
-    ml.rel = 'manifest'; ml.href = manifestURL;
-    document.head.appendChild(ml);
-  }
 });
 </script>
 </head>
@@ -1101,6 +1077,7 @@ document.addEventListener("DOMContentLoaded", function(){
         <button class="st" onclick="swDoc('allpats',this)">📁 All Patients</button>
         <button class="st" onclick="swDoc('consent',this)">✍ Consent Forms</button>
         <button class="st" onclick="swDoc('referral',this)">📤 Referrals</button>
+        <button class="st" onclick="swDoc('sickleave',this)">🏥 Sick Leave</button>
         <button class="st" onclick="swDoc('reg',this)">➕ Register</button>
         <button class="st" onclick="swDoc('dxguide',this)">📖 Dx Guide</button>
         <button class="st" onclick="swDoc('oxhandbook',this)">📕 Oxford Ref</button>
@@ -1491,6 +1468,24 @@ document.addEventListener("DOMContentLoaded", function(){
         <div class="card" style="padding:8px;overflow-x:auto;"><table id="table-consents" style="font-size:12px;"></table></div>
       </div>
       <!-- ══ REFERRALS ══ -->
+      <div id="doc-sickleave" style="display:none;">
+        <div class="card">
+          <h3 style="color:var(--p);margin:0 0 8px;">🏥 Sick Leave Certificate</h3>
+          <input id="sl-search" placeholder="🔍 Search patient by name or reg no..." oninput="slSearch()" style="margin-bottom:4px;">
+          <div id="sl-results" style="display:none;border:1px solid var(--bd);border-radius:6px;background:#fff;max-height:170px;overflow-y:auto;margin-bottom:6px;font-size:13px;"></div>
+          <div id="sl-chosen" style="font-weight:700;margin:6px 0;color:var(--mu);">No patient selected</div>
+          <div class="g2">
+            <div><label>Leave starts</label><input type="date" id="sl-start"></div>
+            <div><label>Number of days</label><input type="number" id="sl-days" min="1" value="3"></div>
+            <div><label>Advice</label><select id="sl-advice"><option>Bed rest at home</option><option>Rest at home — light activity only</option><option>Fit for light duties only</option></select></div>
+            <div><label>Addressed to (employer / school, optional)</label><input id="sl-to" placeholder="To whom it may concern"></div>
+          </div>
+          <label style="display:flex;gap:6px;align-items:center;text-transform:none;"><input type="checkbox" id="sl-incdx" style="width:auto;margin:0;"> Include diagnosis on the certificate</label>
+          <input id="sl-dx" placeholder="Diagnosis (printed only if ticked)" style="margin-top:4px;">
+          <div class="ab"><button onclick="issueSickLeave()" class="bp">🖨 Issue &amp; Print</button></div>
+        </div>
+        <div class="card" style="padding:8px;overflow-x:auto;"><table id="table-sickleaves" style="font-size:12px;"></table></div>
+      </div>
       <div id="doc-referral" style="display:none;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
           <div><h3 style="margin:0;color:var(--p);">📤 Referrals & Patient Transfers</h3>
@@ -1643,8 +1638,10 @@ document.addEventListener("DOMContentLoaded", function(){
               </div>
             </div>
             <div>
-              <label style="font-size:12px;font-weight:700;color:var(--p);">Customer Name (optional)</label>
-              <input id="pos-customer-name" placeholder="Walk-in customer" style="margin-bottom:8px;">
+              <label style="font-size:12px;font-weight:700;color:var(--p);">Customer / Patient Name *</label>
+              <input id="pos-customer-name" list="pos-pat-list" oninput="posPick()" placeholder="Full name (registers the patient)" style="margin-bottom:6px;"><datalist id="pos-pat-list"></datalist>
+              <div class="g2" style="margin-bottom:6px;"><input id="pos-phone" placeholder="Phone" style="margin:0;"><input id="pos-age" type="number" min="0" placeholder="Age (years)" style="margin:0;"></div>
+              <select id="pos-gender" style="margin-bottom:8px;font-size:13px;"><option>Male</option><option>Female</option></select>
               <label style="font-size:12px;font-weight:700;color:var(--p);">Payment Method</label>
               <select id="pos-payment" style="margin-bottom:10px;font-size:13px;">
                 <option value="Cash">Cash</option>
@@ -4927,7 +4924,7 @@ function addTreatEntry(){
 // ══════════════════════════════════════════════
 function swDoc(tab,btn){
   document.querySelectorAll('#sec-doctor .st').forEach(b=>b.classList.remove('active'));btn.classList.add('active');
-  const panels=['queue','allpats','reg','dxguide','appointments','oxhandbook','consent','referral'];
+  const panels=['queue','allpats','reg','dxguide','appointments','oxhandbook','consent','referral','sickleave'];
   panels.forEach(p=>{const el=document.getElementById('doc-'+p);if(el)el.style.display=tab===p?'block':'none';});
   if(tab==='reg')injectReg('doc-reg');
   if(tab==='allpats')renderAllPats();
@@ -4935,6 +4932,7 @@ function swDoc(tab,btn){
   if(tab==='oxhandbook')renderOxHandbook();
   if(tab==='consent')renderConsents();
   if(tab==='referral')renderReferrals();
+  if(tab==='sickleave')renderSickLeaves();
   if(tab==='appointments'){
     const el=document.getElementById('doc-appt-date');
     if(el&&!el.value)el.value=new Date().toISOString().split('T')[0];
@@ -5309,7 +5307,7 @@ function selectDrug(eName,eStr,eForm,price,eDrugClass){
   const name=dec(eName);const strength=dec(eStr);const form=dec(eForm);const drugClass=dec(eDrugClass);
   const rid='Rx-'+Date.now().toString().slice(-6);
   v.prescriptions=v.prescriptions||[];
-  v.prescriptions.push({id:rid,name,strength,formulation:form,drugClass,price,qty:1,instructions:'Once daily (OD)',duration:'7 days',patientInstructions:'',dispensed:false,dispensedTime:'',dispensedBy:''});
+  v.prescriptions.push({id:rid,name,strength,formulation:form,drugClass,price:getPrice('Pharm',name+(strength?' '+strength:''),v,price),qty:1,instructions:'Once daily (OD)',duration:'7 days',patientInstructions:'',dispensed:false,dispensedTime:'',dispensedBy:''});
   medRows.push({id:medRowId++,rxId:rid,locked:false});
   if(!v.consultFee)v.consultFee=getPrice('Consult',null,v,CONSULT_FEE);
   lg(v,'Prescribed',`${name} ${strength} ${form}`);
@@ -7724,7 +7722,7 @@ function oPriceListModal(editId){
   onPlPayerTypeChange(pl?pl.linkedTo:'');
   _plActiveCat='lab';
   document.querySelectorAll('#pl-cat-tabs .st').forEach((b,i)=>b.classList.toggle('active',i===0));
-  ['lab','rad','proc'].forEach(c=>{const el=document.getElementById('pl-items-'+c);if(el)el.style.display=c==='lab'?'block':'none';});
+  ['lab','rad','proc','pharm'].forEach(c=>{const el=document.getElementById('pl-items-'+c);if(el)el.style.display=c==='lab'?'block':'none';});
   renderPlItemsEditor(pl);
   oModal('pricelist-modal');
 }
@@ -7768,15 +7766,42 @@ function swPlCat(cat,btn){
   _plActiveCat=cat;
   document.querySelectorAll('#pl-cat-tabs .st').forEach(b=>b.classList.remove('active'));
   if(btn)btn.classList.add('active');
-  ['lab','rad','proc'].forEach(c=>{const el=document.getElementById('pl-items-'+c);if(el)el.style.display=c===cat?'block':'none';});
+  ['lab','rad','proc','pharm'].forEach(c=>{const el=document.getElementById('pl-items-'+c);if(el)el.style.display=c===cat?'block':'none';});
 }
 
+function _plPharmList(){
+  const m=new Map();inventory.filter(i=>i.name).forEach(i=>{const n=i.name+(i.strength?' '+i.strength:'');if(!m.has(n))m.set(n,{name:n,price:+i.price||0});});
+  return [...m.values()].sort((a,b)=>a.name.localeCompare(b.name));
+}
+function plAddItem(){
+  const t=document.getElementById('pl-add-type').value;
+  const name=document.getElementById('pl-add-name').value.trim();
+  const strength=document.getElementById('pl-add-strength').value.trim();
+  const price=parseFloat(document.getElementById('pl-add-price').value);
+  if(!name||!(price>=0))return alert('Enter a name and a price.');
+  if(t==='drug'){
+    if(inventory.some(i=>i.name.toLowerCase()===name.toLowerCase()&&(i.strength||'')===strength))return alert('This drug already exists in inventory.');
+    inventory.push({id:'I-'+Date.now().toString().slice(-6),name,category:'Drug',drugClass:'',formulation:'',strength,invSection:'general',supplierId:'',stock:0,unit:'unit',price,reorderLevel:0,expiry:'',history:[]});
+  }else{
+    const key=t==='lab'?'_labTests':'_nursingProcs';
+    window[key]=window[key]||[...(t==='lab'?LAB_TESTS:NURSING_PROCEDURES)];
+    if(window[key].some(x=>x.name.toLowerCase()===name.toLowerCase()))return alert('Already in the catalog.');
+    window[key].push({name,price});
+  }
+  save();
+  const items={};document.querySelectorAll('.pl-item-input').forEach(i=>{if(i.value!=='')items[i.dataset.plkey]=i.value;});
+  renderPlItemsEditor({items});
+  ['pl-add-name','pl-add-strength','pl-add-price'].forEach(id=>{document.getElementById(id).value='';});
+  swPlCat(t==='drug'?'pharm':t,document.querySelectorAll('#pl-cat-tabs .st')[t==='drug'?3:t==='lab'?0:2]);
+  _showToast('✅ '+name+' added','#059669');
+}
 function renderPlItemsEditor(pl){
   const items=pl?(pl.items||{}):{};
   const catalogs={
     lab:{list:window._labTests||LAB_TESTS,prefix:'Lab',elId:'pl-items-lab'},
     rad:{list:window._radProcs||RADIOLOGY_PROCS,prefix:'Rad',elId:'pl-items-rad'},
-    proc:{list:window._nursingProcs||NURSING_PROCEDURES,prefix:'Proc',elId:'pl-items-proc'}
+    proc:{list:window._nursingProcs||NURSING_PROCEDURES,prefix:'Proc',elId:'pl-items-proc'},
+    pharm:{list:_plPharmList(),prefix:'Pharm',elId:'pl-items-pharm'}
   };
   Object.values(catalogs).forEach(({list,prefix,elId})=>{
     const el=document.getElementById(elId);if(!el)return;
@@ -13497,7 +13522,7 @@ window.selectDrug=function(eName,eStr,eForm,price,eDrugClass){
   const name=dec(eName);const strength=dec(eStr);const form=dec(eForm);const drugClass=dec(eDrugClass);
   const rid='Rx-'+Date.now().toString().slice(-6);
   v.prescriptions=v.prescriptions||[];
-  v.prescriptions.push({id:rid,name,strength,formulation:form,drugClass,price,qty:1,instructions:'Once daily (OD)',duration:'7 days',patientInstructions:'',dispensed:false,dispensedTime:'',dispensedBy:''});
+  v.prescriptions.push({id:rid,name,strength,formulation:form,drugClass,price:getPrice('Pharm',name+(strength?' '+strength:''),v,price),qty:1,instructions:'Once daily (OD)',duration:'7 days',patientInstructions:'',dispensed:false,dispensedTime:'',dispensedBy:''});
   medRows.push({id:medRowId++,rxId:rid,locked:false});
   if(!v.consultFee)v.consultFee=getPrice('Consult',null,v,CONSULT_FEE);
   lg(v,'Prescribed',`${name} ${strength} ${form}`);
@@ -14211,6 +14236,31 @@ function recalcPOS(){
   if(chEl&&paid>0){const ch=paid-total;chEl.innerHTML=ch>=0?`<span style="color:#16a34a;font-weight:700;">Change: $${ch.toFixed(2)}</span>`:`<span style="color:#dc2626;font-weight:700;">Short: $${Math.abs(ch).toFixed(2)}</span>`;}
   else if(chEl)chEl.innerHTML='';
 }
+function posPick(){
+  const dl=document.getElementById('pos-pat-list');
+  if(dl&&!dl.dataset.f){dl.innerHTML=patients.slice(-1000).map(p=>`<option value="${p.name}">`).join('');dl.dataset.f=1;}
+  const n=(document.getElementById('pos-customer-name').value||'').trim().toLowerCase();
+  const p=patients.find(x=>(x.name||'').toLowerCase()===n);
+  if(p){document.getElementById('pos-phone').value=p.phone||'';document.getElementById('pos-age').value=p.ageVal||'';document.getElementById('pos-gender').value=p.gender||'Male';}
+}
+function _posRegisterSale(name,total,disc,paid,method){
+  const phone=(document.getElementById('pos-phone')?.value||'').trim();
+  const ageVal=parseInt(document.getElementById('pos-age')?.value)||0;
+  const gender=document.getElementById('pos-gender')?.value||'Male';
+  let p=patients.find(x=>phone&&x.phone===phone&&(x.name||'').toLowerCase()===name.toLowerCase())||patients.find(x=>(x.name||'').toLowerCase()===name.toLowerCase());
+  if(!p){p={id:'P-'+Date.now().toString().slice(-7),name,gender,ageVal,ageUnit:'Years',phone,address:'',kinName:'',kinPhone:'',created:new Date().toLocaleDateString()};patients.push(p);}
+  const v=newVisit('V-'+Date.now().toString().slice(-7),p.id,name,'PHARMACY_ONLY');
+  const now=new Date().toLocaleTimeString(),by=(currentUser&&currentUser.name)||'Pharmacy';
+  v.prescriptions=_posCart.map((c,i)=>({id:'RX-'+Date.now().toString().slice(-6)+i,name:c.name,strength:c.strength,formulation:c.formulation,drugClass:'',price:c.price*(1-disc/100),qty:c.qty,instructions:'Pharmacy sale',duration:'',patientInstructions:'',dispensed:true,dispensedTime:now,dispensedBy:by}));
+  const pay=Math.min(paid,total);
+  v.payments=v.payments||[];v.cleared=v.cleared||[];
+  v.payments.push({amount:pay,method,time:now,by});v.totalPaid=pay;
+  if(pay>=total-0.001&&!v.cleared.includes('Billing'))v.cleared.push('Billing');
+  if(!v.cleared.includes('Pharmacy'))v.cleared.push('Pharmacy');
+  v.status='DISCHARGED';
+  lg(v,'Pharmacy Sale',`$${total.toFixed(2)} via ${method} — By: ${by}`);
+  visits.push(v);return v;
+}
 function completePOS(){
   if(!_posCart.length){alert('Add items to cart first.');return;}
   const disc=parseFloat(document.getElementById('pos-discount')?.value)||0;
@@ -14218,15 +14268,17 @@ function completePOS(){
   const total=sub*(1-disc/100);
   const method=document.getElementById('pos-payment')?.value||'Cash';
   const paid=parseFloat(document.getElementById('pos-paid')?.value)||total;
-  const customer=(document.getElementById('pos-customer-name')?.value||'Walk-in Customer').trim();
+  const customer=(document.getElementById('pos-customer-name')?.value||'').trim();
+  if(!customer)return alert('Enter the customer name — walk-in customers are registered as patients.');
   _posCart.forEach(c=>{
     const inv=inventory.find(x=>x.id===c.invId);
     if(inv){inv.stock=Math.max(0,inv.stock-c.qty);inv.history=inv.history||[];
       inv.history.push({type:'OUT',qty:c.qty,date:new Date().toLocaleDateString(),by:currentUser?.name||'Pharmacy',reason:'OTC sale — '+customer});}
   });
-  save();_printPOSReceipt(customer,_posCart,sub,total,disc,paid,method);
+  const _pv=_posRegisterSale(customer,total,disc,paid,method);
+  save();_printPOSReceipt(customer+(_pv?' ('+_pv.patId+')':''),_posCart,sub,total,disc,paid,method);
   initPOS();
-  if(document.getElementById('pos-customer-name'))document.getElementById('pos-customer-name').value='';
+  ['pos-customer-name','pos-phone','pos-age'].forEach(i=>{const e=document.getElementById(i);if(e)e.value='';});
   alert('✅ Sale complete! Receipt sent to print.');
 }
 function _printPOSReceipt(customer,items,sub,total,disc,paid,method){
@@ -14699,55 +14751,8 @@ function renderLabCharts(){
 </script>
 
 <script>
-// ====== PWA: SERVICE WORKER (via Blob URL) ======
-(function() {
-  if (!('serviceWorker' in navigator)) return;
-
-  const swCode = `
-const CACHE = 'tali-medicals-v3.3';
-const APP_URL = self.location.href.replace('blob:', '').split('?')[0];
-
-self.addEventListener('install', e => {
-  e.waitUntil(
-    caches.open(CACHE).then(c => {
-      // Cache the main page (resolved relative to origin)
-      const pages = ['/'];
-      return c.addAll(pages).catch(() => {});
-    })
-  );
-  self.skipWaiting();
-});
-
-self.addEventListener('activate', e => {
-  e.waitUntil(
-    caches.keys().then(keys => 
-      Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))
-    )
-  );
-  self.clients.claim();
-});
-
-self.addEventListener('fetch', e => {
-  if (e.request.mode === 'navigate') {
-    e.respondWith(
-      fetch(e.request).catch(() => caches.match(e.request))
-    );
-  }
-});
-`;
-
-  const blob = new Blob([swCode], { type: 'application/javascript' });
-  const swUrl = URL.createObjectURL(blob);
-
-  navigator.serviceWorker.register(swUrl, { scope: './' })
-    .then(reg => {
-      console.log('TALI SW registered:', reg.scope);
-    })
-    .catch(err => {
-      // Blob SW may not work on all configs - that's OK, app still runs fine
-      console.log('SW via blob not supported here:', err.message);
-    });
-})();
+// ====== PWA: SERVICE WORKER (real file: sw.js) ======
+if('serviceWorker' in navigator&&location.protocol!=='file:'){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(e=>console.log('SW:',e.message)));}
 
 // ====== PWA: INSTALL PROMPT ======
 let _pwaPrompt = null;
@@ -14757,10 +14762,23 @@ window.addEventListener('beforeinstallprompt', (e) => {
   _pwaPrompt = e;
   const btn = document.getElementById('pwa-install-btn');
   if (btn) btn.style.display = 'inline-block';
+  if(!document.body){document.addEventListener('DOMContentLoaded',_showInstallBanner);return;}
+  _showInstallBanner();
 });
+function _showInstallBanner(){
+  if(document.getElementById('pwa-banner'))return;
+  try{if(Date.now()<(+localStorage.getItem('pwa_snooze')||0))return;}catch(e){}
+  const b=document.createElement('div');b.id='pwa-banner';
+  b.style.cssText='position:fixed;left:12px;right:12px;bottom:12px;z-index:99999;max-width:460px;margin:0 auto;background:#0f172a;color:#fff;border-radius:12px;padding:12px 14px;display:flex;align-items:center;gap:10px;box-shadow:0 8px 28px rgba(0,0,0,.35);font-size:13px;';
+  b.innerHTML='<img src="icon-192.png" style="width:40px;height:40px;border-radius:8px;background:#fff;"><div style="flex:1;"><b>Install Tali HIMS</b><div style="font-size:11px;opacity:.8;">Add it to your computer or phone for quick, full-screen access.</div></div><button id="pwa-b-yes" style="background:#38bdf8;color:#0f172a;border:0;border-radius:7px;padding:7px 12px;font-weight:700;cursor:pointer;">Install</button><button id="pwa-b-no" style="background:transparent;color:#cbd5e1;border:0;font-size:18px;cursor:pointer;">✕</button>';
+  document.body.appendChild(b);
+  document.getElementById('pwa-b-yes').onclick=()=>{b.remove();installPWA();};
+  document.getElementById('pwa-b-no').onclick=()=>{b.remove();try{localStorage.setItem('pwa_snooze',Date.now()+3*864e5);}catch(e){}};
+}
 
 window.addEventListener('appinstalled', () => {
   _pwaPrompt = null;
+  const _pb=document.getElementById('pwa-banner');if(_pb)_pb.remove();
   const btn = document.getElementById('pwa-install-btn');
   if (btn) btn.style.display = 'none';
   // Show confirmation
@@ -15683,6 +15701,58 @@ function saveReferral(){
   save();cModal('referral-modal');renderReferrals();
 }
 
+let _slPat=null;
+function _allSickLeaves(){return visits.flatMap(v=>v.sickLeaves||[]).sort((a,b)=>(b.id>a.id?1:-1));}
+function slSearch(){
+  const q=(document.getElementById('sl-search').value||'').toLowerCase().trim();const el=document.getElementById('sl-results');
+  if(q.length<2){el.style.display='none';return;}
+  const r=patients.filter(p=>(p.name||'').toLowerCase().includes(q)||(p.id||'').toLowerCase().includes(q)).slice(0,8);
+  el.style.display='block';
+  el.innerHTML=r.length?r.map(p=>`<div style="padding:7px 10px;cursor:pointer;border-bottom:1px solid var(--bd);" onclick="slPick('${p.id}')">${p.name} <span style="color:var(--mu);font-size:11px;">${p.id} · ${p.ageVal||''} ${p.ageUnit||''} · ${p.gender||''}</span></div>`).join(''):'<div style="padding:8px;color:var(--mu);">No patient found</div>';
+}
+function slPick(id){
+  _slPat=patients.find(p=>p.id===id);if(!_slPat)return;
+  document.getElementById('sl-results').style.display='none';document.getElementById('sl-search').value='';
+  document.getElementById('sl-chosen').innerHTML=`Patient: <span style="color:var(--p);">${_slPat.name}</span> (${_slPat.id})`;
+  const lv=visits.filter(v=>v.patId===id).slice(-1)[0];
+  document.getElementById('sl-dx').value=(lv&&lv.clinical&&lv.clinical.finalDx)||'';
+}
+function issueSickLeave(){
+  if(!_slPat)return alert('Search and select a patient first.');
+  const start=document.getElementById('sl-start').value;const days=parseInt(document.getElementById('sl-days').value)||0;
+  if(!start||days<1)return alert('Enter the start date and number of days.');
+  const lv=visits.filter(v=>v.patId===_slPat.id).slice(-1)[0];
+  if(!lv)return alert('This patient has no visit on record.');
+  const e=new Date(start+'T00:00:00');e.setDate(e.getDate()+days-1);const r=new Date(e);r.setDate(r.getDate()+1);
+  const f=d=>d.toLocaleDateString('en-CA');
+  const rec={id:'SL-'+Date.now().toString().slice(-7),issued:f(new Date()),start,days,end:f(e),resume:f(r),advice:document.getElementById('sl-advice').value,addressee:(document.getElementById('sl-to').value||'').trim(),dx:document.getElementById('sl-incdx').checked?(document.getElementById('sl-dx').value||'').trim():'',by:currentUser.name,patId:_slPat.id,name:_slPat.name};
+  lv.sickLeaves=lv.sickLeaves||[];lv.sickLeaves.push(rec);
+  lg(lv,'Sick Leave Issued',`${days} day(s) from ${start}`);
+  save();renderSickLeaves();printSickLeave(rec.id);
+}
+function renderSickLeaves(){
+  const st=document.getElementById('sl-start');if(st&&!st.value)st.value=new Date().toLocaleDateString('en-CA');
+  const a=_allSickLeaves();
+  document.getElementById('table-sickleaves').innerHTML='<tr><th>Ref</th><th>Issued</th><th>Patient</th><th>Period</th><th>Days</th><th>By</th><th></th></tr>'+(a.length?a.map(r=>`<tr><td>${r.id}</td><td>${r.issued}</td><td>${r.name}</td><td>${r.start} → ${r.end}</td><td>${r.days}</td><td>${r.by}</td><td><button class="bsm bo" onclick="printSickLeave('${r.id}')">🖨 Print</button></td></tr>`).join(''):'<tr><td colspan="7" class="emp">No sick leave certificates issued yet</td></tr>');
+}
+function printSickLeave(id){
+  const r=_allSickLeaves().find(x=>x.id===id);if(!r)return;
+  const p=patients.find(x=>x.id===r.patId)||{};
+  document.getElementById('pra-con').innerHTML=printHeader('SICK LEAVE CERTIFICATE')+
+  `<p style="text-align:right;font-size:11px;color:#64748b;margin:0 0 10px;">Ref: ${r.id} &nbsp;|&nbsp; Issued: ${r.issued}</p>
+   <div class="cons-hl" style="font-size:13px;">PATIENT</div>
+   <p style="font-size:13px;line-height:1.9;margin:4px 0 12px;"><b>Name:</b> ${r.name} &nbsp;|&nbsp; <b>Reg No:</b> ${r.patId} &nbsp;|&nbsp; <b>Age:</b> ${p.ageVal||'—'} ${p.ageUnit||''} &nbsp;|&nbsp; <b>Gender:</b> ${p.gender||'—'}</p>
+   <div class="cons-hl" style="font-size:13px;">CERTIFICATE</div>
+   <p style="font-size:14px;line-height:1.9;margin:6px 0;">${r.addressee?`<b>To:</b> ${r.addressee}<br>`:''}This is to certify that <b>${r.name}</b> was examined at this facility and, in my medical opinion, is unfit for work/school for <b>${r.days} day${r.days>1?'s':''}</b>, from <b>${r.start}</b> to <b>${r.end}</b> inclusive.</p>
+   <p style="font-size:14px;line-height:1.9;margin:6px 0;"><b>Advice:</b> ${r.advice}.<br><b>Expected to resume:</b> ${r.resume}, unless otherwise advised.</p>
+   ${r.dx?`<p style="font-size:14px;line-height:1.9;margin:6px 0;"><b>Diagnosis:</b> ${r.dx}</p>`:''}
+   <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:46px;">
+     <div style="width:46%;border-top:1px solid #334155;padding-top:4px;font-size:12px;"><b>Dr. ${r.by}</b><br>Signature &amp; Date</div>
+     <div style="width:150px;height:90px;border:1.5px dashed #94a3b8;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;color:#94a3b8;">Official Stamp</div>
+   </div>
+   <p style="font-size:10px;color:#64748b;margin-top:18px;font-style:italic;">This certificate is confidential and issued at the request of the patient. Clinical details are disclosed only where indicated above.</p>`+printFooter();
+  doPrint();
+}
 function printReferral(id){
   const r=referrals.find(x=>x.id===id);if(!r)return;
   const fac=_getFacilitySettings();
@@ -17219,10 +17289,20 @@ window.saveClinical = function(){
         <button class="st active" onclick="swPlCat('lab',this)">🔬 Lab</button>
         <button class="st" onclick="swPlCat('rad',this)">🩻 Radiology</button>
         <button class="st" onclick="swPlCat('proc',this)">💉 Procedures</button>
+        <button class="st" onclick="swPlCat('pharm',this)">💊 Pharmacy</button>
+      </div>
+      <div style="margin-bottom:8px;">
+        <button type="button" class="bsm bo" onclick="document.getElementById('pl-add-box').style.display='block'">+ Add Drug / Procedure / Lab Test</button>
+        <div id="pl-add-box" style="display:none;background:#f8fafc;border:1px solid var(--bd);border-radius:8px;padding:8px;margin-top:6px;">
+          <div class="g2"><select id="pl-add-type"><option value="drug">💊 Drug</option><option value="proc">💉 Procedure</option><option value="lab">🔬 Lab Test</option></select><input id="pl-add-name" placeholder="Name"></div>
+          <div class="g2"><input id="pl-add-strength" placeholder="Strength (drugs, optional)"><input id="pl-add-price" type="number" step="0.01" min="0" placeholder="Standard price"></div>
+          <button type="button" class="bp" onclick="plAddItem()">Add Item</button>
+        </div>
       </div>
       <div id="pl-items-lab"></div>
       <div id="pl-items-rad" style="display:none;"></div>
       <div id="pl-items-proc" style="display:none;"></div>
+      <div id="pl-items-pharm" style="display:none;"></div>
     </div>
 
     <div><label>Notes</label><input id="plNotes" placeholder="Any special billing notes for this price list"></div>
