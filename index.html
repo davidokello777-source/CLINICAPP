@@ -2407,12 +2407,14 @@ document.addEventListener("DOMContentLoaded", function(){
         </div>
       </div>
       <div class="stabs" id="dental-tabs">
-        <button class="st active" onclick="swDental('queue',this)">🪥 Queue</button>
+        <button class="st active" onclick="swDental('dash',this)">📊 Dashboard</button>
+        <button class="st" onclick="swDental('queue',this)">🪥 Queue</button>
         <button class="st" onclick="swDental('chart',this)">🦷 Tooth Chart</button>
         <button class="st" onclick="swDental('records',this)">📋 Records</button>
         <button class="st" onclick="swDental('supplies',this)">📦 Supplies</button>
       </div>
 
+      <div id="dental-dash-panel" style="display:none;"></div>
       <!-- Queue panel -->
       <div id="dental-queue-panel">
         <div id="dental-stats" class="g4" style="margin-bottom:10px;"></div>
@@ -6600,10 +6602,12 @@ function swDental(tab,btn){
   document.querySelectorAll('#dental-tabs .st').forEach(b=>b.classList.remove('active'));
   if(btn)btn.classList.add('active');
   document.getElementById('dental-queue-panel').style.display='none';
+  document.getElementById('dental-dash-panel').style.display='none';
   document.getElementById('dental-chart-panel').style.display='none';
   document.getElementById('dental-records-panel').style.display='none';
   document.getElementById('dental-supplies-panel').style.display='none';
-  if(tab==='queue'){document.getElementById('dental-queue-panel').style.display='block';renderDentalQueue();}
+  if(tab==='dash'){document.getElementById('dental-dash-panel').style.display='block';renderDentalDash();}
+  else if(tab==='queue'){document.getElementById('dental-queue-panel').style.display='block';renderDentalQueue();}
   else if(tab==='chart'){document.getElementById('dental-chart-panel').style.display='block';populateDentalPatientSelect();}
   else if(tab==='records'){document.getElementById('dental-records-panel').style.display='block';renderDentalRecords();}
   else if(tab==='supplies'){document.getElementById('dental-supplies-panel').style.display='block';renderDentalSupplies();}
@@ -6612,7 +6616,7 @@ function swDental(tab,btn){
 function renderDental(){
   // Initialise: activate queue tab and hide all others
   const firstTab=document.querySelector('#dental-tabs .st');
-  swDental('queue', firstTab);
+  swDental('dash', firstTab);
 }
 
 function renderDentalStats(){
@@ -6701,48 +6705,119 @@ function populateDentalPatientSelect(){
   sel.innerHTML='<option value="">— Select a dental patient —</option>'+dentalPats.map(v=>`<option value="${v.patId}">${v.name}</option>`).join('');
 }
 
+const DENTAL_CONDS={Healthy:'#10b981',Caries:'#ef4444',Filled:'#3b82f6',Crown:'#f59e0b',RCT:'#7c3aed',Implant:'#0891b2',Bridge:'#d97706',Sealant:'#14b8a6',Fracture:'#dc2626',Mobile:'#ea580c',Abscess:'#be123c',Impacted:'#9333ea','Retained Root':'#a16207',Extracted:'#94a3b8',Missing:'#64748b'};
+const DENTAL_PROCS=[
+  {name:'Dental Examination',price:5},{name:'Scaling & Polishing',price:25},{name:'Simple Extraction',price:15,sets:'Extracted'},
+  {name:'Surgical Extraction',price:40,sets:'Extracted'},{name:'Filling - Amalgam',price:20,sets:'Filled'},{name:'Filling - Composite',price:30,sets:'Filled'},
+  {name:'Root Canal Treatment',price:80,sets:'RCT'},{name:'Pulpotomy (Child)',price:25},{name:'Crown',price:120,sets:'Crown'},
+  {name:'Fissure Sealant',price:10,sets:'Sealant'},{name:'Fluoride Varnish',price:8},{name:'Abscess Drainage',price:20},
+  {name:'Gum Treatment',price:20},{name:'Partial Denture',price:150},{name:'Full Denture',price:250},{name:'Dental X-ray (Periapical)',price:10}
+];
+try{const _ds=JSON.parse(localStorage.getItem('tali_dental_procs')||'null');if(_ds&&_ds.length)window._dentalProcs=_ds;}catch(e){}
+function _dentProcs(){return window._dentalProcs||DENTAL_PROCS;}
+let _dentSet=null,_dentSel=null,_dentPat='';
+function _isChild(p){const a=+p.ageVal||0;return (p.ageUnit&&!/year/i.test(p.ageUnit))||a<12;}
+function _dentVisit(patId){const vs=visits.filter(v=>v.patId===patId);return vs.filter(v=>['DENTAL','REVIEW_DENTAL'].includes(v.consultType)&&v.status!=='DISCHARGED').slice(-1)[0]||vs.slice(-1)[0];}
 function renderToothChart(){
-  const patId=document.getElementById('dental-chart-patient')?.value;
-  const wrap=document.getElementById('tooth-chart-wrap');if(!wrap)return;
+  const patId=document.getElementById('dental-chart-patient')?.value;const wrap=document.getElementById('tooth-chart-wrap');if(!wrap)return;
   if(!patId){wrap.innerHTML='<p class="emp">Select a patient to view their tooth chart.</p>';return;}
-  const p=patients.find(x=>x.id===patId)||{};
-  if(!p.toothChart)p.toothChart={};
-  const conditions=['Healthy','Caries','Extracted','Filled','Crown','RCT','Implant','Missing'];
-  const condColors={Healthy:'#10b981',Caries:'#ef4444',Extracted:'#94a3b8',Filled:'#3b82f6',Crown:'#f59e0b',RCT:'#7c3aed',Implant:'#0891b2',Missing:'#64748b'};
-  // Universal numbering: Upper 1-16, Lower 17-32
-  const upper=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16];
-  const lower=[32,31,30,29,28,27,26,25,24,23,22,21,20,19,18,17];
-  function toothHtml(n){
-    const cond=p.toothChart[n]||'Healthy';
-    const col=condColors[cond]||'#10b981';
-    return `<div title="Tooth #${n}: ${cond}" onclick="setToothCond(${n},'${patId}')" style="width:34px;height:50px;border:2.5px solid ${col};border-radius:5px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;background:${col}18;">
-      <span style="font-size:9px;font-weight:700;color:${col};">${n}</span>
-      <span style="font-size:8px;color:${col};text-align:center;line-height:1.1;">${cond}</span>
-    </div>`;
-  }
-  wrap.innerHTML=`
-    <div style="overflow-x:auto;padding:6px 0;">
-      <div style="font-size:11px;font-weight:700;color:var(--mu);margin-bottom:4px;">UPPER JAW</div>
-      <div style="display:flex;gap:4px;margin-bottom:14px;">${upper.map(toothHtml).join('')}</div>
-      <div style="font-size:11px;font-weight:700;color:var(--mu);margin-bottom:4px;">LOWER JAW</div>
-      <div style="display:flex;gap:4px;">${lower.map(toothHtml).join('')}</div>
-    </div>
-    <div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap;">
-      ${conditions.map(c=>`<span style="background:${condColors[c]}22;color:${condColors[c]};border:1.5px solid ${condColors[c]};padding:2px 10px;border-radius:10px;font-size:11px;font-weight:700;">${c}</span>`).join('')}
-    </div>
-    <p style="font-size:11px;color:var(--mu);margin-top:7px;">Click any tooth to set condition. Hover for current status.</p>`;
+  const p=patients.find(x=>x.id===patId)||{};p.toothChart=p.toothChart||{};p.toothSurf=p.toothSurf||{};
+  if(_dentPat!==patId){_dentPat=patId;_dentSet=_isChild(p)?'prim':'perm';_dentSel=null;}
+  const prim=_dentSet==='prim';
+  const up=prim?['A','B','C','D','E','F','G','H','I','J']:[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16];
+  const lo=prim?['T','S','R','Q','P','O','N','M','L','K']:[32,31,30,29,28,27,26,25,24,23,22,21,20,19,18,17];
+  const tooth=n=>{const c=p.toothChart[n]||'Healthy',col=DENTAL_CONDS[c]||'#10b981',sf=p.toothSurf[n]||'';
+    return `<div title="Tooth ${n}: ${c}${sf?' ('+sf+')':''}" onclick="dentSelect('${n}')" style="width:34px;height:54px;border:2.5px solid ${col};background:${String(_dentSel)===String(n)?col+'33':'#fff'};border-radius:5px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;flex:0 0 auto;"><span style="font-size:10px;font-weight:800;color:${col};">${n}</span><span style="font-size:8px;color:${col};text-align:center;line-height:1.1;">${c==='Healthy'?'':c}</span><span style="font-size:8px;color:${col};">${sf}</span></div>`;};
+  let ed='';
+  if(_dentSel!=null){const n=_dentSel,cur=p.toothChart[n]||'Healthy',sf=p.toothSurf[n]||'';
+    ed=`<div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:8px;padding:10px;margin-top:10px;"><b style="color:var(--p);">Tooth ${n}</b>
+      <div class="g2" style="margin-top:6px;"><div><label>Condition</label><select id="dt-cond">${Object.keys(DENTAL_CONDS).map(c=>`<option ${c===cur?'selected':''}>${c}</option>`).join('')}</select></div><div><label>Note</label><input id="dt-note" placeholder="Optional"></div></div>
+      <div style="margin:6px 0;font-size:12px;">Surfaces: ${['M','O','D','B','L'].map(x=>`<label style="display:inline-flex;gap:3px;margin-right:10px;text-transform:none;"><input type="checkbox" class="dt-surf" value="${x}" ${sf.includes(x)?'checked':''} style="width:auto;margin:0;">${x}</label>`).join('')}</div>
+      <button class="bsm" onclick="dentSaveTooth('${patId}')">💾 Save finding</button>
+      <div class="g2" style="margin-top:8px;"><select id="dt-proc" style="margin:0;">${_dentProcs().map(x=>`<option>${x.name}</option>`).join('')}</select><button class="bsm bo" onclick="dentAddPlan('${patId}')">➕ Add to treatment plan</button></div></div>`;}
+  const plan=p.dentalPlan||[];const pend=plan.filter(x=>x.status==='planned').reduce((t,x)=>t+x.price,0);
+  const hist=(p.toothHist||[]).slice(-8).reverse();
+  wrap.innerHTML=`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;"><button class="bsm ${prim?'bo':''}" onclick="dentSetDent('perm')">Permanent teeth</button><button class="bsm ${prim?'':'bo'}" onclick="dentSetDent('prim')">Primary (milk) teeth</button><button class="bsm bo" onclick="printDentalChart('${patId}')" style="margin-left:auto;">🖨 Print chart &amp; plan</button></div>
+    <div style="overflow-x:auto;padding:6px 0;"><div style="font-size:11px;font-weight:700;color:var(--mu);margin-bottom:4px;">UPPER JAW</div><div style="display:flex;gap:4px;margin-bottom:14px;">${up.map(tooth).join('')}</div><div style="font-size:11px;font-weight:700;color:var(--mu);margin-bottom:4px;">LOWER JAW</div><div style="display:flex;gap:4px;">${lo.map(tooth).join('')}</div></div>
+    <div style="margin-top:8px;display:flex;gap:5px;flex-wrap:wrap;">${Object.keys(DENTAL_CONDS).map(c=>`<span style="background:${DENTAL_CONDS[c]}22;color:${DENTAL_CONDS[c]};border:1.5px solid ${DENTAL_CONDS[c]};padding:1px 8px;border-radius:10px;font-size:10px;font-weight:700;">${c}</span>`).join('')}</div>
+    <p style="font-size:11px;color:var(--mu);margin-top:6px;">Tap a tooth to record a finding or plan treatment.</p>${ed}
+    <div class="lab-hl" style="margin-top:14px;background:#bbf7d0;border-left-color:#16a34a;color:#14532d;">TREATMENT PLAN <span style="float:right;font-weight:600;">Pending: $${pend.toFixed(2)}</span></div>
+    <table style="font-size:12px;"><tr><th>Procedure</th><th>Tooth</th><th>Price</th><th>Status</th><th></th></tr>${plan.length?plan.map(x=>`<tr><td>${x.proc}</td><td>${x.tooth||'—'}</td><td>$${x.price.toFixed(2)}</td><td>${x.status==='done'?'✅ Done '+(x.doneDate||''):'⏳ Planned'}</td><td>${x.status==='planned'?`<button class="bsm" onclick="dentDone('${patId}','${x.id}')">✔ Done</button> <button class="bsm bo" onclick="dentDel('${patId}','${x.id}')">🗑</button>`:''}</td></tr>`).join(''):'<tr><td colspan="5" class="emp">No treatment planned</td></tr>'}</table>
+    <div style="font-size:11px;color:var(--mu);margin-top:10px;"><b>Recent changes:</b> ${hist.length?hist.map(h=>`<div>${h.date} · Tooth ${h.t}: ${h.cond}${h.surf?' ('+h.surf+')':''}${h.note?' — '+h.note:''} · ${h.by}</div>`).join(''):'none yet'}</div>`;
 }
-
-function setToothCond(toothNum, patId){
-  const conditions=['Healthy','Caries','Extracted','Filled','Crown','RCT','Implant','Missing'];
-  const current=(patients.find(x=>x.id===patId)||{}).toothChart?.[toothNum]||'Healthy';
-  const next=conditions[(conditions.indexOf(current)+1)%conditions.length];
-  const p=patients.find(x=>x.id===patId);if(!p)return;
-  if(!p.toothChart)p.toothChart={};
-  p.toothChart[toothNum]=next;
+function dentSelect(n){_dentSel=n;renderToothChart();}
+function dentSetDent(x){_dentSet=x;_dentSel=null;renderToothChart();}
+function _dentHist(p,t,cond,surf,note){(p.toothHist=p.toothHist||[]).push({t:String(t),cond,surf,note:note||'',date:new Date().toLocaleDateString('en-CA'),by:currentUser.name});}
+function dentSaveTooth(patId){
+  const p=patients.find(x=>x.id===patId);if(!p||_dentSel==null)return;
+  const c=document.getElementById('dt-cond').value;const sf=[...document.querySelectorAll('.dt-surf:checked')].map(e=>e.value).join('');
+  p.toothChart[_dentSel]=c;p.toothSurf=p.toothSurf||{};p.toothSurf[_dentSel]=sf;
+  _dentHist(p,_dentSel,c,sf,document.getElementById('dt-note').value.trim());save();renderToothChart();
+}
+function dentAddPlan(patId){
+  const p=patients.find(x=>x.id===patId);if(!p||_dentSel==null)return;
+  const name=document.getElementById('dt-proc').value;const pr=_dentProcs().find(x=>x.name===name);const v=_dentVisit(patId);
+  const price=v?getPrice('Dental',name,v,pr?pr.price:0):(pr?pr.price:0);
+  (p.dentalPlan=p.dentalPlan||[]).push({id:'DP-'+Date.now().toString().slice(-7),proc:name,tooth:String(_dentSel),price,status:'planned',date:new Date().toLocaleDateString('en-CA'),by:currentUser.name});
   save();renderToothChart();
 }
-
+function dentDel(patId,id){const p=patients.find(x=>x.id===patId);if(!p||!confirm('Remove this planned procedure?'))return;p.dentalPlan=(p.dentalPlan||[]).filter(x=>x.id!==id);save();renderToothChart();}
+function dentDone(patId,id){
+  const p=patients.find(x=>x.id===patId);const it=p&&(p.dentalPlan||[]).find(x=>x.id===id);if(!it)return;
+  const v=_dentVisit(patId);if(!v)return alert('This patient has no visit to bill the procedure to. Register a dental visit first.');
+  const pr=_dentProcs().find(x=>x.name===it.proc);const price=getPrice('Dental',it.proc,v,pr?pr.price:it.price);
+  if(!confirm(`Mark "${it.proc}" (tooth ${it.tooth}) as done and add $${price.toFixed(2)} to the bill?`))return;
+  (v.procedures=v.procedures||[]).push({name:`${it.proc}${it.tooth?' (Tooth '+it.tooth+')':''}`,price,completed:true,completedBy:currentUser.name,completedTime:new Date().toLocaleTimeString(),notes:'Dental treatment plan'});
+  it.status='done';it.price=price;it.doneDate=new Date().toLocaleDateString('en-CA');it.visitId=v.id;
+  if(pr&&pr.sets&&it.tooth){p.toothChart=p.toothChart||{};p.toothChart[it.tooth]=pr.sets;_dentHist(p,it.tooth,pr.sets,'',it.proc);}
+  lg(v,'Dental Procedure Done',`${it.proc} — tooth ${it.tooth}`);save();renderToothChart();
+}
+function printDentalChart(patId){
+  const p=patients.find(x=>x.id===patId);if(!p)return;
+  const fnd=Object.keys(p.toothChart||{}).filter(k=>p.toothChart[k]&&p.toothChart[k]!=='Healthy');
+  const plan=p.dentalPlan||[];const tot=plan.reduce((t,x)=>t+x.price,0);
+  document.getElementById('pra-con').innerHTML=printHeader('DENTAL CHART & TREATMENT PLAN')+
+  `<p style="font-size:12px;margin-bottom:10px;padding:7px;background:#f8fafc;border-radius:5px;"><b>Patient:</b> ${p.name} &nbsp;|&nbsp; <b>Reg No:</b> ${p.id} &nbsp;|&nbsp; <b>Age:</b> ${p.ageVal||'—'} ${p.ageUnit||''} &nbsp;|&nbsp; <b>Gender:</b> ${p.gender||'—'}</p>
+  <div class="cons-hl">FINDINGS</div><table class="pit"><tr><th>Tooth</th><th>Condition</th><th>Surfaces</th></tr>${fnd.length?fnd.map(k=>`<tr><td>${k}</td><td>${p.toothChart[k]}</td><td>${(p.toothSurf||{})[k]||'—'}</td></tr>`).join(''):'<tr><td colspan="3">No abnormal findings recorded</td></tr>'}</table>
+  <div class="cons-hl" style="margin-top:12px;">TREATMENT PLAN</div><table class="pit"><tr><th>Procedure</th><th>Tooth</th><th>Price</th><th>Status</th></tr>${plan.length?plan.map(x=>`<tr><td>${x.proc}</td><td>${x.tooth||'—'}</td><td>$${x.price.toFixed(2)}</td><td>${x.status==='done'?'Done '+(x.doneDate||''):'Planned'}</td></tr>`).join(''):'<tr><td colspan="4">No treatment planned</td></tr>'}</table>
+  <p style="text-align:right;font-weight:700;margin-top:6px;">Estimated total: $${tot.toFixed(2)}</p>`+printFooter();
+  doPrint();
+}
+function renderDentalDash(){
+  const el=document.getElementById('dental-dash-panel');if(!el)return;
+  const dv=visits.filter(v=>['DENTAL','REVIEW_DENTAL'].includes(v.consultType));
+  const now=new Date(),ts=now.toLocaleDateString();
+  const today=dv.filter(v=>v.date===ts),open=today.filter(v=>!['DISCHARGED','ADMITTED'].includes(v.status));
+  const mv=dv.filter(v=>{const d=new Date(v.date);return !isNaN(d)&&d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear();});
+  const procs={};let rev=0;mv.forEach(v=>(v.procedures||[]).filter(p=>p.name&&p.price).forEach(p=>{rev+=p.price;const k=p.name.replace(/\s*\(Tooth.*\)$/,'');procs[k]=(procs[k]||0)+1;}));
+  const allPlan=patients.flatMap(p=>(p.dentalPlan||[]).filter(x=>x.status==='planned'));
+  const stale=allPlan.filter(x=>(now-new Date(x.date))/864e5>14).length;
+  const days=[...Array(14)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()-13+i);return {l:d.getDate(),n:dv.filter(v=>v.date===d.toLocaleDateString()).length};});
+  const mx=Math.max(1,...days.map(d=>d.n));
+  const conds={};patients.forEach(p=>Object.values(p.toothChart||{}).forEach(c=>{if(c&&c!=='Healthy')conds[c]=(conds[c]||0)+1;}));
+  const kids=mv.filter(v=>{const p=patients.find(x=>x.id===v.patId);return p&&_isChild(p);}).length;
+  const low=inventory.filter(i=>i.invSection==='dental'&&(+i.stock||0)<=(+i.reorderLevel||0));
+  const soon=inventory.filter(i=>i.invSection==='dental'&&i.expiry&&(new Date(i.expiry)-now)/864e5<=60);
+  const unpaid=dv.filter(v=>totalBill(v)>0&&billStatus(v)!=='PAID');const owed=unpaid.reduce((t,v)=>t+totalBill(v)-(v.totalPaid||0),0);
+  const bars=(o,col)=>{const e=Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,6);const m=Math.max(1,...e.map(x=>x[1]));return e.length?e.map(([k,n])=>`<div style="font-size:12px;margin:5px 0;"><div style="display:flex;justify-content:space-between;"><span>${k}</span><b>${n}</b></div><div style="height:6px;background:#e2e8f0;border-radius:3px;"><div style="height:6px;width:${n/m*100}%;background:${col};border-radius:3px;"></div></div></div>`).join(''):'<p class="emp" style="font-size:12px;">No data yet</p>';};
+  const kpi=(l,v,c)=>`<div style="background:${c};color:#fff;border-radius:8px;padding:10px 12px;"><div style="font-size:10px;opacity:.85;font-weight:700;">${l}</div><div style="font-size:20px;font-weight:800;margin-top:2px;">${v}</div></div>`;
+  const box=(t,b)=>`<div class="card"><h4 style="color:var(--p);margin:0 0 8px;font-size:13px;">${t}</h4>${b}</div>`;
+  const al=[];
+  if(low.length)al.push(`⚠️ Low dental stock: ${low.slice(0,5).map(i=>i.name).join(', ')}${low.length>5?' +'+(low.length-5):''}`);
+  if(soon.length)al.push(`⏳ Expiring within 60 days: ${soon.slice(0,4).map(i=>i.name).join(', ')}`);
+  if(stale)al.push(`🦷 ${stale} planned treatment(s) not done after 14+ days`);
+  if(unpaid.length)al.push(`💳 ${unpaid.length} unpaid dental bill(s) — $${owed.toFixed(2)} outstanding`);
+  el.innerHTML=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:10px;">
+    ${kpi("Today's Patients",today.length,'#1e3a8a')}${kpi('Waiting / In Chair',open.length,'#f59e0b')}${kpi('Completed Today',today.length-open.length,'#10b981')}${kpi('This Month',mv.length,'#7c3aed')}${kpi('Month Revenue','$'+rev.toFixed(0),'#0891b2')}${kpi('Planned Treatments',allPlan.length,'#16a34a')}</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;">
+    ${box('Patients — last 14 days',`<div style="display:flex;align-items:flex-end;gap:4px;height:90px;">${days.map(d=>`<div style="flex:1;text-align:center;font-size:9px;color:var(--mu);"><div title="${d.n}" style="height:${d.n/mx*70}px;min-height:2px;background:#38bdf8;border-radius:3px 3px 0 0;"></div>${d.l}</div>`).join('')}</div>`)}
+    ${box('Alerts',al.length?al.map(a=>`<div style="font-size:12px;padding:5px 0;border-bottom:1px dashed var(--bd);">${a}</div>`).join(''):'<p style="font-size:12px;color:#059669;">✅ Nothing needs attention</p>')}
+    ${box('Top procedures this month',bars(procs,'#16a34a'))}
+    ${box('Conditions on charts',bars(conds,'#ef4444'))}
+    ${box('Children vs adults (this month)',`<div style="font-size:13px;">Children (&lt;12): <b>${kids}</b> &nbsp;|&nbsp; Adults: <b>${mv.length-kids}</b></div>`)}
+    ${box('Waiting now',open.length?open.slice(0,6).map(v=>`<div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;padding:4px 0;"><span>${v.name}</span><button class="bsm" onclick="openDentalConsultation('${v.id}')">Open</button></div>`).join(''):'<p class="emp" style="font-size:12px;">Queue is empty</p>')}
+    </div>`;
+}
 function openDentalConsultation(vid){
   // Redirect to the doctor consultation view
   openCons(vid);
@@ -7722,7 +7797,7 @@ function oPriceListModal(editId){
   onPlPayerTypeChange(pl?pl.linkedTo:'');
   _plActiveCat='lab';
   document.querySelectorAll('#pl-cat-tabs .st').forEach((b,i)=>b.classList.toggle('active',i===0));
-  ['lab','rad','proc','pharm'].forEach(c=>{const el=document.getElementById('pl-items-'+c);if(el)el.style.display=c==='lab'?'block':'none';});
+  ['lab','rad','proc','pharm','dental'].forEach(c=>{const el=document.getElementById('pl-items-'+c);if(el)el.style.display=c==='lab'?'block':'none';});
   renderPlItemsEditor(pl);
   oModal('pricelist-modal');
 }
@@ -7766,7 +7841,7 @@ function swPlCat(cat,btn){
   _plActiveCat=cat;
   document.querySelectorAll('#pl-cat-tabs .st').forEach(b=>b.classList.remove('active'));
   if(btn)btn.classList.add('active');
-  ['lab','rad','proc','pharm'].forEach(c=>{const el=document.getElementById('pl-items-'+c);if(el)el.style.display=c===cat?'block':'none';});
+  ['lab','rad','proc','pharm','dental'].forEach(c=>{const el=document.getElementById('pl-items-'+c);if(el)el.style.display=c===cat?'block':'none';});
 }
 
 function _plPharmList(){
@@ -7783,16 +7858,16 @@ function plAddItem(){
     if(inventory.some(i=>i.name.toLowerCase()===name.toLowerCase()&&(i.strength||'')===strength))return alert('This drug already exists in inventory.');
     inventory.push({id:'I-'+Date.now().toString().slice(-6),name,category:'Drug',drugClass:'',formulation:'',strength,invSection:'general',supplierId:'',stock:0,unit:'unit',price,reorderLevel:0,expiry:'',history:[]});
   }else{
-    const key=t==='lab'?'_labTests':'_nursingProcs';
-    window[key]=window[key]||[...(t==='lab'?LAB_TESTS:NURSING_PROCEDURES)];
+    const key=t==='lab'?'_labTests':t==='dental'?'_dentalProcs':'_nursingProcs';
+    window[key]=window[key]||[...(t==='lab'?LAB_TESTS:t==='dental'?DENTAL_PROCS:NURSING_PROCEDURES)];
     if(window[key].some(x=>x.name.toLowerCase()===name.toLowerCase()))return alert('Already in the catalog.');
-    window[key].push({name,price});
+    window[key].push({name,price});if(t==='dental'){try{localStorage.setItem('tali_dental_procs',JSON.stringify(window._dentalProcs));}catch(e){}}
   }
   save();
   const items={};document.querySelectorAll('.pl-item-input').forEach(i=>{if(i.value!=='')items[i.dataset.plkey]=i.value;});
   renderPlItemsEditor({items});
   ['pl-add-name','pl-add-strength','pl-add-price'].forEach(id=>{document.getElementById(id).value='';});
-  swPlCat(t==='drug'?'pharm':t,document.querySelectorAll('#pl-cat-tabs .st')[t==='drug'?3:t==='lab'?0:2]);
+  swPlCat(t==='drug'?'pharm':t,document.querySelectorAll('#pl-cat-tabs .st')[{lab:0,proc:2,drug:3,dental:4}[t]]);
   _showToast('✅ '+name+' added','#059669');
 }
 function renderPlItemsEditor(pl){
@@ -7801,7 +7876,8 @@ function renderPlItemsEditor(pl){
     lab:{list:window._labTests||LAB_TESTS,prefix:'Lab',elId:'pl-items-lab'},
     rad:{list:window._radProcs||RADIOLOGY_PROCS,prefix:'Rad',elId:'pl-items-rad'},
     proc:{list:window._nursingProcs||NURSING_PROCEDURES,prefix:'Proc',elId:'pl-items-proc'},
-    pharm:{list:_plPharmList(),prefix:'Pharm',elId:'pl-items-pharm'}
+    pharm:{list:_plPharmList(),prefix:'Pharm',elId:'pl-items-pharm'},
+    dental:{list:window._dentalProcs||DENTAL_PROCS,prefix:'Dental',elId:'pl-items-dental'}
   };
   Object.values(catalogs).forEach(({list,prefix,elId})=>{
     const el=document.getElementById(elId);if(!el)return;
@@ -17290,11 +17366,12 @@ window.saveClinical = function(){
         <button class="st" onclick="swPlCat('rad',this)">🩻 Radiology</button>
         <button class="st" onclick="swPlCat('proc',this)">💉 Procedures</button>
         <button class="st" onclick="swPlCat('pharm',this)">💊 Pharmacy</button>
+        <button class="st" onclick="swPlCat('dental',this)">🦷 Dental</button>
       </div>
       <div style="margin-bottom:8px;">
         <button type="button" class="bsm bo" onclick="document.getElementById('pl-add-box').style.display='block'">+ Add Drug / Procedure / Lab Test</button>
         <div id="pl-add-box" style="display:none;background:#f8fafc;border:1px solid var(--bd);border-radius:8px;padding:8px;margin-top:6px;">
-          <div class="g2"><select id="pl-add-type"><option value="drug">💊 Drug</option><option value="proc">💉 Procedure</option><option value="lab">🔬 Lab Test</option></select><input id="pl-add-name" placeholder="Name"></div>
+          <div class="g2"><select id="pl-add-type"><option value="drug">💊 Drug</option><option value="proc">💉 Procedure</option><option value="lab">🔬 Lab Test</option><option value="dental">🦷 Dental Procedure</option></select><input id="pl-add-name" placeholder="Name"></div>
           <div class="g2"><input id="pl-add-strength" placeholder="Strength (drugs, optional)"><input id="pl-add-price" type="number" step="0.01" min="0" placeholder="Standard price"></div>
           <button type="button" class="bp" onclick="plAddItem()">Add Item</button>
         </div>
@@ -17303,6 +17380,7 @@ window.saveClinical = function(){
       <div id="pl-items-rad" style="display:none;"></div>
       <div id="pl-items-proc" style="display:none;"></div>
       <div id="pl-items-pharm" style="display:none;"></div>
+      <div id="pl-items-dental" style="display:none;"></div>
     </div>
 
     <div><label>Notes</label><input id="plNotes" placeholder="Any special billing notes for this price list"></div>
