@@ -2971,10 +2971,12 @@ function _savePriceLists(){
   try{localStorage.setItem('tali_pricelists',JSON.stringify(window.priceLists));}catch(e){}
 }
 function _loadPriceLists(){
-  try{
-    const stored=localStorage.getItem('tali_pricelists');
-    window.priceLists=stored?JSON.parse(stored):[];
-  }catch(e){window.priceLists=[];}
+  if(!Array.isArray(window.priceLists)||!window.priceLists.length){
+    try{
+      const stored=localStorage.getItem('tali_pricelists');
+      window.priceLists=stored?JSON.parse(stored):[];
+    }catch(e){window.priceLists=[];}
+  }
   // Ensure a default Cash price list always exists
   if(!window.priceLists.some(p=>p.payerType==='Cash'&&p.isDefault)){
     window.priceLists.unshift({
@@ -3204,6 +3206,7 @@ async function loadData(){
     if(d.nursingProcs&&d.nursingProcs.length)window._nursingProcs=[...d.nursingProcs];
     if(d.labTests&&d.labTests.length)window._labTests=[...d.labTests];
     if(d.radProcs&&d.radProcs.length)window._radProcs=[...d.radProcs];
+    if(d.dentalProcs&&d.dentalProcs.length)window._dentalProcs=[...d.dentalProcs];
     window.feedbacks=d.feedbacks||window.feedbacks||[];
     if(d.physioSessions&&d.physioSessions.length)window.physioSessions=d.physioSessions;
     if(d.claims&&d.claims.length)window.claims=d.claims;
@@ -3239,7 +3242,7 @@ async function loadData(){
     }
     if(grew||cloudChatNewer||mergedChanged){
       // Re-save merged to localStorage
-      try{localStorage.setItem('tali_data',JSON.stringify({patients,visits,inventory,staffList,expenses,feedbacks:window.feedbacks,labTests:window._labTests,radProcs:window._radProcs,nursingProcs:window._nursingProcs,suppliers,chatMessages}));}catch(e){}
+      try{localStorage.setItem('tali_data',JSON.stringify({patients,visits,inventory,staffList,expenses,feedbacks:window.feedbacks,labTests:window._labTests,radProcs:window._radProcs,nursingProcs:window._nursingProcs,dentalProcs:window._dentalProcs,suppliers,chatMessages}));}catch(e){}
       console.log('Synced from JSONBin');
     }
   }catch(e){console.warn('JSONBin sync failed — using localStorage data',e&&e.message);}
@@ -3357,6 +3360,7 @@ function _buildPayload(){ return {patients,visits,inventory,staffList,expenses,
     labTests:window._labTests||LAB_TESTS,
     radProcs:window._radProcs||RADIOLOGY_PROCS,
     nursingProcs:window._nursingProcs||NURSING_PROCEDURES,
+    dentalProcs:window._dentalProcs||[],
     claims:window.claims||[],
     preAuths:window.preAuths||[],
     priceLists:window.priceLists||[],
@@ -3523,6 +3527,7 @@ window.addEventListener('DOMContentLoaded',async()=>{
       if(d.expenses) expenses = d.expenses;
       if(d.labTests&&d.labTests.length) window._labTests=d.labTests;
       if(d.radProcs&&d.radProcs.length) window._radProcs=d.radProcs;
+      if(d.dentalProcs&&d.dentalProcs.length) window._dentalProcs=d.dentalProcs;
       if(d.nursingProcs&&d.nursingProcs.length) window._nursingProcs=d.nursingProcs;
       if(d.chatMessages) chatMessages=d.chatMessages;
       if(d.insurances) window.insurances=d.insurances;
@@ -8086,7 +8091,7 @@ function savePriceList(){
   } else {
     window.priceLists.push(obj);
   }
-  _savePriceLists();cModal('pricelist-modal');renderPriceListsTab();
+  _savePriceLists();save();cModal('pricelist-modal');renderPriceListsTab();
   _showToast(`💾 Price list "${name}" saved`,'#0369a1');
 }
 
@@ -8095,7 +8100,7 @@ function duplicatePriceList(id){
   const pl=window.priceLists.find(p=>p.id===id);if(!pl)return;
   const copy={...pl,id:'PL-'+Date.now().toString().slice(-7),name:pl.name+' (Copy)',isDefault:false,items:{...pl.items},createdAt:Date.now()};
   window.priceLists.push(copy);
-  _savePriceLists();renderPriceListsTab();
+  _savePriceLists();save();renderPriceListsTab();
   _showToast(`⧉ Duplicated as "${copy.name}"`,'#0369a1');
 }
 
@@ -8103,7 +8108,7 @@ function togglePriceListActive(id){
   _loadPriceLists();
   const pl=window.priceLists.find(p=>p.id===id);if(!pl)return;
   pl.active=pl.active===false?true:false;
-  _savePriceLists();renderPriceListsTab();
+  _savePriceLists();save();renderPriceListsTab();
 }
 
 function deletePriceList(id){
@@ -8111,7 +8116,7 @@ function deletePriceList(id){
   if(!confirm('Delete this price list? Visits already billed under it keep their recorded prices.'))return;
   _loadPriceLists();
   window.priceLists=window.priceLists.filter(p=>p.id!==id);
-  _savePriceLists();renderPriceListsTab();
+  _savePriceLists();save();renderPriceListsTab();
 }
 
 function buildLabSummary(){
