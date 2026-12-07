@@ -2409,6 +2409,7 @@ document.addEventListener("DOMContentLoaded", function(){
       <div class="stabs" id="dental-tabs">
         <button class="st active" onclick="swDental('dash',this)">📊 Dashboard</button>
         <button class="st" onclick="swDental('queue',this)">🪥 Queue</button>
+        <button class="st" onclick="swDental('cons',this)">🩺 Consultation</button>
         <button class="st" onclick="swDental('chart',this)">🦷 Tooth Chart</button>
         <button class="st" onclick="swDental('records',this)">📋 Records</button>
         <button class="st" onclick="swDental('supplies',this)">📦 Supplies</button>
@@ -2450,6 +2451,8 @@ document.addEventListener("DOMContentLoaded", function(){
           <table id="dental-records-table" style="font-size:13px;"></table>
         </div>
       </div>
+
+      <div id="dental-cons-panel" style="display:none;"></div>
 
       <!-- Dental supplies panel -->
       <div id="dental-supplies-panel" style="display:none;">
@@ -3373,6 +3376,7 @@ function save(){
   const payload=_buildPayload();
   try{localStorage.setItem('tali_data',JSON.stringify(payload));}catch(e){console.warn('localStorage full',e);}
   si('Saved ✓',true);
+  try{_refreshDentalIfOpen();}catch(e){}
   // Then sync to cloud in background
   if(saveTimer)clearTimeout(saveTimer);
   saveTimer=setTimeout(()=>_pushToCloud(0),2000);
@@ -4947,8 +4951,9 @@ function swDoc(tab,btn){
   }
 }
 
+function _isDentalVisit(v){return ['DENTAL','REVIEW_DENTAL'].includes(v.consultType);}
 function renderCons(){
-  let q=visits.filter(v=>!['DISCHARGED','ADMITTED'].includes(v.status));
+  let q=visits.filter(v=>!['DISCHARGED','ADMITTED'].includes(v.status)&&!_isDentalVisit(v));
   // Sort: emergencies first, then most recently registered at top
   q=_sortQueue(q);
   q.sort((a,b)=>(b.consultType==='EMERGENCY'?1:0)-(a.consultType==='EMERGENCY'?1:0));
@@ -4978,7 +4983,7 @@ function renderAllPats(){
     const pv=visits.filter(v=>v.patId===p.id).sort((a,b)=>new Date(b.date)-new Date(a.date));
     const last=pv.length?pv[0]:null;
     const dxs=[...new Set(pv.map(v=>v.clinical?.finalDx||v.clinical?.diffDx).filter(Boolean))].slice(0,3).join('; ');
-    const activeV=pv.filter(v=>!['DISCHARGED','ADMITTED'].includes(v.status));
+    const activeV=pv.filter(v=>!['DISCHARGED','ADMITTED'].includes(v.status)&&!_isDentalVisit(v));
     const dischargedV=pv.filter(v=>['DISCHARGED','ADMITTED'].includes(v.status));
     // Row for this patient
     h+=`<tr>
@@ -5003,7 +5008,7 @@ function renderAllPats(){
               <span style="font-size:11px;min-width:75px;color:var(--mu);">${v.date}</span>
               <span class="badge ${isDone?'bgn':'bgr'}" style="font-size:10px;">${v.status.replace(/_/g,' ')}</span>
               <span style="font-size:11px;color:var(--mu);flex:1;">${ctBadge(v.consultType)} — ${dx}</span>
-              <button class="bsm ${isDone?'':'bp'}" style="${isDone?'background:#6366f1;color:#fff;':''}" onclick="${isDone?`viewVisitRecord('${v.id}')`:`openCons('${v.id}')`}">${isDone?'🗂 View':'▶ Open'}</button>
+              <button class="bsm ${isDone?'':'bp'}" style="${isDone?'background:#6366f1;color:#fff;':''}" onclick="${isDone?`viewVisitRecord('${v.id}')`:`${_isDentalVisit(v)?'openDentalConsultation':'openCons'}('${v.id}')`}">${isDone?'🗂 View':'▶ Open'}</button>
               <button class="bsm bo" onclick="printVisitReport('${v.id}')">📄 Report</button>
               ${isDone?`<button class="bsm" style="background:#10b981;color:#fff;" onclick="printDischargeSummary('${v.id}')">📋 Discharge</button>`:''}
             </div>`;
@@ -5137,6 +5142,7 @@ function openCons(id){
   activeVid=id;
   const v=visits.find(x=>x.id===id);
   if(!v){ renderCons(); return; }
+  if(_isDentalVisit(v)&&!['DISCHARGED','ADMITTED'].includes(v.status)){ openDentalConsultation(id); return; }
   // If visit is completed, open in read-only mode
   if(['DISCHARGED','ADMITTED'].includes(v.status)){
     viewVisitRecord(id);
@@ -6611,7 +6617,9 @@ function swDental(tab,btn){
   document.getElementById('dental-chart-panel').style.display='none';
   document.getElementById('dental-records-panel').style.display='none';
   document.getElementById('dental-supplies-panel').style.display='none';
-  if(tab==='dash'){document.getElementById('dental-dash-panel').style.display='block';renderDentalDash();}
+  document.getElementById('dental-cons-panel').style.display='none';
+  if(tab==='cons'){document.getElementById('dental-cons-panel').style.display='block';renderDentalCons();}
+  else if(tab==='dash'){document.getElementById('dental-dash-panel').style.display='block';renderDentalDash();}
   else if(tab==='queue'){document.getElementById('dental-queue-panel').style.display='block';renderDentalQueue();}
   else if(tab==='chart'){document.getElementById('dental-chart-panel').style.display='block';populateDentalPatientSelect();}
   else if(tab==='records'){document.getElementById('dental-records-panel').style.display='block';renderDentalRecords();}
@@ -6620,8 +6628,9 @@ function swDental(tab,btn){
 
 function renderDental(){
   // Initialise: activate queue tab and hide all others
-  const firstTab=document.querySelector('#dental-tabs .st');
-  swDental('dash', firstTab);
+  const tabs=document.querySelectorAll('#dental-tabs .st');
+  const goQueue=currentUser&&!currentUser.isAdmin;
+  swDental(goQueue?'queue':'dash', goQueue?tabs[1]:tabs[0]);
 }
 
 function renderDentalStats(){
@@ -6639,23 +6648,30 @@ function renderDentalStats(){
   ].map(x=>`<div style="background:${x.c};color:#fff;border-radius:7px;padding:9px 12px;"><div style="font-size:10px;opacity:.8;font-weight:700;">${x.l}</div><div style="font-size:18px;font-weight:800;margin-top:2px;">${x.v}</div></div>`).join('');
 }
 
+function _dentStatusBadge(v){
+  const m={WAITING_TRIAGE:['Awaiting triage','bgr'],WAITING_SPECIAL:['Ready for dentist','bgn'],IN_DENTAL:['In consultation','bbl']};
+  const x=m[v.status]||[v.status.replace(/_/g,' '),'bbl'];
+  return `<span class="badge ${x[1]}" style="font-size:10px;">${x[0]}</span>`;
+}
 function renderDentalQueue(){
   renderDentalStats();
-  const today=new Date().toLocaleDateString();
-  const q=_sortQueue(visits.filter(v=>v.date===today&&!['DISCHARGED','ADMITTED'].includes(v.status)&&(
-    ['DENTAL','REVIEW_DENTAL'].includes(v.consultType)||(v.clinical&&v.clinical.dentalRef)
+  // All active dental visits (not just today's) + patients referred by a doctor
+  const q=_sortQueue(visits.filter(v=>!['DISCHARGED','ADMITTED'].includes(v.status)&&(
+    _isDentalVisit(v)||(v.clinical&&v.clinical.dentalRef)
   )));
   let h=`<tr><th>Patient</th><th>Age/Gender</th><th>Consult Type</th><th>Registered</th><th>Pay Status</th><th>Status</th><th>Actions</th></tr>`;
-  if(!q.length)h+=`<tr><td colspan="7" class="emp">No dental patients in queue today. Patients are directed here when registered as Dental consultations.</td></tr>`;
+  if(!q.length)h+=`<tr><td colspan="7" class="emp">No dental patients waiting. Patients appear here when registered as Dental or referred by a doctor.</td></tr>`;
   q.forEach(v=>{
     const p=patients.find(x=>x.id===v.patId)||{};
+    const ref=!_isDentalVisit(v)?' <span class="badge bpu" style="font-size:10px;">Doctor referral</span>':'';
+    const old=v.date!==new Date().toLocaleDateString()?` <span style="font-size:10px;color:var(--mu);">(${v.date})</span>`:'';
     h+=`<tr>
-      <td><b>${v.name}</b></td>
+      <td><b>${v.name}</b>${ref}</td>
       <td>${p.ageVal||'—'} ${p.ageUnit||''} / ${p.gender||'—'}</td>
       <td>${ctBadge(v.consultType)}</td>
-      <td style="white-space:nowrap;font-size:12px;">${_fmtReg(v)}</td>
+      <td style="white-space:nowrap;font-size:12px;">${_fmtReg(v)}${old}</td>
       <td>${payBadge(v)}</td>
-      <td><span class="badge bbl">${v.status.replace(/_/g,' ')}</span></td>
+      <td>${_dentStatusBadge(v)}</td>
       <td><div style="display:flex;gap:4px;">
         <button class="bsm bp" onclick="openDentalConsultation('${v.id}')">🦷 Consult</button>
         <button class="bsm bo" onclick="printVisitReport('${v.id}')">🖨</button>
@@ -6824,10 +6840,123 @@ function renderDentalDash(){
     </div>`;
 }
 function openDentalConsultation(vid){
-  // Redirect to the doctor consultation view
-  openCons(vid);
-  showSection('doctor');
+  const v=visits.find(x=>x.id===vid);if(!v)return;
+  if(['DISCHARGED','ADMITTED'].includes(v.status)){viewVisitRecord(vid);return;}
+  if(v.status==='WAITING_TRIAGE'&&!confirm('Vitals have not been taken yet for this patient. Start the dental consultation anyway?'))return;
+  window._dentVid=vid;activeVid=vid;
+  if(['WAITING_SPECIAL','WAITING_TRIAGE'].includes(v.status)){v.status='IN_DENTAL';(v.statusLog=v.statusLog||{}).IN_DENTAL=Date.now();lg(v,'Dental consultation started','');save();}
+  showSection('dental');
+  swDental('cons',document.querySelectorAll('#dental-tabs .st')[1]);
 }
+function _dv(){return visits.find(x=>x.id===window._dentVid);}
+function _dEnsureFee(v){if(!v.consultFee)v.consultFee=getPrice('Consult',null,v,CONSULT_FEE);}
+function _dGet(id){return (document.getElementById(id)||{}).value||'';}
+function _dentSaveFields(){
+  const v=_dv();if(!v||!document.getElementById('dc-pc'))return v;
+  const cl=v.clinical=v.clinical||{};
+  cl.pc=_dGet('dc-pc');cl.hpc=_dGet('dc-hpc');cl.pmh=_dGet('dc-pmh');cl.allergies=_dGet('dc-allergy');
+  cl.dentExtra=_dGet('dc-extra');cl.dentIntra=_dGet('dc-intra');
+  cl.peHead=[cl.dentExtra?'Extra-oral: '+cl.dentExtra:'',cl.dentIntra?'Intra-oral: '+cl.dentIntra:''].filter(Boolean).join('\n');
+  cl.diffDx=_dGet('dc-ddx');cl.finalDx=_dGet('dc-fdx');cl.notes=_dGet('dc-notes');
+  cl.recommendations=_dGet('dc-rec');cl.returnDate=_dGet('dc-ret');
+  return v;
+}
+function renderDentalCons(){
+  const el=document.getElementById('dental-cons-panel');if(!el)return;
+  const v=_dv();
+  if(!v||['DISCHARGED','ADMITTED'].includes(v.status)){
+    el.innerHTML='<div class="card"><p class="emp">No dental consultation open. Select a patient from the <b>Queue</b> tab and click 🦷 Consult.</p></div>';return;
+  }
+  activeVid=v.id;
+  const p=patients.find(x=>x.id===v.patId)||{},cl=v.clinical||{},vt=v.vitals;
+  const T=(id,lbl,val,rows)=>`<div><label>${lbl}</label><textarea id="${id}" rows="${rows||2}" style="width:100%;">${(val||'').replace(/</g,'&lt;')}</textarea></div>`;
+  const drugs=inventory.filter(i=>i.category==='Medication'||i.drugClass==='Dental Medication');
+  const procOpts=_dentProcs().map(x=>`<option value="${encodeURIComponent(x.name)}|${x.price}">${x.name} — $${x.price}</option>`).join('');
+  const labOpts=(window._labTests||[]).map(x=>`<option value="${encodeURIComponent(x.name)}|${x.price}">${x.name}</option>`).join('');
+  const radOpts=(window._radProcs||[]).map(x=>`<option value="${encodeURIComponent(x.name)}|${x.price}">${x.name}</option>`).join('');
+  const rows=(arr,fn)=>arr.length?arr.map(fn).join(''):'<div style="font-size:12px;color:var(--mu);">None yet</div>';
+  const rm=(kind,i,locked)=>locked?'<span style="font-size:11px;color:var(--mu);">🔒</span>':`<button class="bsm bo" onclick="dentRemove('${kind}',${i})">✕</button>`;
+  const line=c=>`display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;padding:3px 0;border-bottom:1px solid var(--bd);${c||''}`;
+  el.innerHTML=`<div class="card">
+    <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+      <div><h3 style="color:var(--p);margin:0;">🦷 ${v.name}</h3><span style="font-size:12px;color:var(--mu);">${p.ageVal||'—'} ${p.ageUnit||''} / ${p.gender||'—'} · ${v.date}</span> ${ctBadge(v.consultType)}</div>
+      <div>${payBadge(v)}</div></div>
+    ${vt?`<div style="background:#f0fdf4;border:1.5px solid #bbf7d0;border-radius:6px;padding:7px 9px;margin-bottom:8px;font-size:12px;"><b>Vitals:</b> ${[vt.bp&&'BP '+vt.bp,vt.temp&&'T '+vt.temp+'°C',vt.weight&&'Wt '+vt.weight+'kg',vt.pulse&&'P '+vt.pulse,vt.spo2&&'SpO2 '+vt.spo2].filter(Boolean).join(' · ')||'—'}</div>`:'<div style="font-size:12px;color:#92400e;margin-bottom:8px;">⚠ No vitals recorded</div>'}
+    ${cl.allergies?`<div style="background:#fee2e2;border:1.5px solid #ef4444;border-radius:6px;padding:6px 9px;margin-bottom:8px;font-size:12px;color:#991b1b;"><b>⚠ Allergies:</b> ${cl.allergies}</div>`:''}
+    <div class="g2">${T('dc-pc','Chief complaint',cl.pc)}${T('dc-hpc','Dental history / history of complaint',cl.hpc)}</div>
+    <div class="g2">${T('dc-pmh','Medical history',cl.pmh)}${T('dc-allergy','Allergies',cl.allergies,2)}</div>
+    <div class="g2">${T('dc-extra','Extra-oral examination (face, TMJ, nodes)',cl.dentExtra,3)}${T('dc-intra','Intra-oral examination (teeth, gums, mucosa, occlusion)',cl.dentIntra,3)}</div>
+    <div style="margin:6px 0;"><button class="bsm bo" onclick="dentOpenChart()">🦷 Tooth chart &amp; treatment plan</button></div>
+    <div class="g2">${T('dc-ddx','Differential diagnosis',cl.diffDx)}${T('dc-fdx','Final diagnosis',cl.finalDx)}</div>
+  </div>
+  <div class="card"><h4 style="color:var(--p);margin-bottom:6px;">🛠 Procedures</h4>
+    ${rows(v.procedures||[],(x,i)=>`<div style="${line()}"><span>${x.name}${x.completed?' ✅':''}</span><span>$${(+x.price||0).toFixed(2)} ${rm('proc',i,false)}</span></div>`)}
+    <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px;"><select id="dc-proc" style="flex:2;min-width:160px;margin:0;"><option value="">— procedure —</option>${procOpts}</select><input id="dc-tooth" placeholder="Tooth #" style="width:80px;margin:0;"><button class="bsm bp" onclick="dentAddProc()">+ Add</button></div></div>
+  <div class="card"><h4 style="color:var(--p);margin-bottom:6px;">💊 Prescriptions</h4>
+    ${rows(v.prescriptions||[],(x,i)=>`<div style="${line()}"><span><b>${x.name}</b> ${x.strength||''} × ${x.qty} — ${x.instructions}, ${x.duration} ${x.dispensed?'✅':''}</span>${rm('rx',i,x.dispensed)}</div>`)}
+    <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px;"><select id="dc-drug" style="flex:2;min-width:160px;margin:0;"><option value="">— drug —</option>${drugs.map(d=>`<option value="${inventory.indexOf(d)}">${d.name} ${d.strength||''} ${d.formulation&&d.formulation!=='N/A'?'('+d.formulation+')':''}</option>`).join('')}</select><input id="dc-qty" type="number" min="1" value="1" style="width:60px;margin:0;"><input id="dc-instr" value="Twice daily (BD)" style="flex:1;min-width:110px;margin:0;"><input id="dc-dur" value="5 days" style="width:80px;margin:0;"><button class="bsm bp" onclick="dentAddRx()">+ Add</button></div></div>
+  <div class="card"><h4 style="color:var(--p);margin-bottom:6px;">🔬 Lab &amp; 🩻 X-ray requests</h4>
+    ${rows(v.labs||[],(x,i)=>`<div style="${line()}"><span>🔬 ${x.name} ${x.done?'✅':''}</span>${rm('lab',i,x.done)}</div>`)}
+    ${rows(v.radiology||[],(x,i)=>`<div style="${line()}"><span>🩻 ${x.name} ${x.done?'✅':''}</span>${rm('rad',i,x.done)}</div>`)}
+    <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px;"><select id="dc-lab" style="flex:1;min-width:150px;margin:0;"><option value="">— lab test —</option>${labOpts}</select><button class="bsm bp" onclick="dentAddOrder('lab')">+ Lab</button><select id="dc-rad" style="flex:1;min-width:150px;margin:0;"><option value="">— X-ray —</option>${radOpts}</select><button class="bsm bp" onclick="dentAddOrder('rad')">+ X-ray</button></div></div>
+  <div class="card"><div class="g2">${T('dc-notes','Clinical notes',cl.notes,3)}${T('dc-rec','Recommendations / aftercare',cl.recommendations,3)}</div>
+    <div style="margin-top:6px;"><label>Review date</label><input type="date" id="dc-ret" value="${cl.returnDate||''}" style="max-width:180px;"></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">
+      <button onclick="dentSaveNotes()" style="background:#475569;color:#fff;font-weight:600;">💾 Save Notes</button>
+      <button class="bo" onclick="dentSaveFieldsAndPrint()">🖨 Print</button>
+      <button class="bd2" onclick="dentComplete()" style="padding:6px 12px;font-size:13px;">✓ Complete Visit</button>
+      <button class="bo" onclick="dentSaveNotes();swDental('queue',document.querySelectorAll('#dental-tabs .st')[1])">← Back to queue</button></div></div>`;
+}
+function dentSaveNotes(){const v=_dentSaveFields();if(!v)return;save();_showToast('✅ Dental notes saved','#0891b2');}
+function dentSaveFieldsAndPrint(){const v=_dentSaveFields();if(!v)return;save();printVisitReport(v.id);}
+function dentOpenChart(){
+  const v=_dentSaveFields();if(!v)return;save();
+  swDental('chart',document.querySelectorAll('#dental-tabs .st')[3]);
+  const sel=document.getElementById('dental-chart-patient');
+  if(sel){if(![...sel.options].some(o=>o.value===v.patId))sel.insertAdjacentHTML('beforeend',`<option value="${v.patId}">${v.name}</option>`);sel.value=v.patId;renderToothChart();}
+}
+function _dSel(id){const sel=document.getElementById(id);if(!sel||!sel.value)return null;const [n,pr]=sel.value.split('|');return {name:dec(n),price:parseFloat(pr)||0};}
+function dentAddProc(){
+  const v=_dentSaveFields();const it=_dSel('dc-proc');if(!v||!it)return alert('Select a procedure first.');
+  const tooth=_dGet('dc-tooth').trim();
+  (v.procedures=v.procedures||[]).push({name:it.name+(tooth?' (Tooth '+tooth+')':''),price:getPrice('Dental',it.name,v,it.price),completed:true,completedBy:currentUser.name,completedTime:new Date().toLocaleTimeString(),notes:'Dental consultation'});
+  _dEnsureFee(v);lg(v,'Dental Procedure Done',it.name+(tooth?' — tooth '+tooth:''));save();renderDentalCons();
+}
+function dentAddRx(){
+  const v=_dentSaveFields();const d=inventory[parseInt(_dGet('dc-drug'))];if(!v||!d)return alert('Select a drug first.');
+  const qty=parseInt(_dGet('dc-qty'))||1;
+  (v.prescriptions=v.prescriptions||[]).push({id:'Rx-'+Date.now().toString().slice(-6),name:d.name,strength:d.strength||'',formulation:d.formulation||'',drugClass:d.drugClass||'',price:getPrice('Pharm',d.name+(d.strength?' '+d.strength:''),v,d.price||0),qty,instructions:_dGet('dc-instr')||'As directed',duration:_dGet('dc-dur')||'As directed',patientInstructions:'',dispensed:false,dispensedTime:'',dispensedBy:''});
+  _dEnsureFee(v);lg(v,'Prescribed',`${d.name} ${d.strength||''}`);
+  if(v.prescriptions.length===1)speak(`Attention pharmacy. Prescription ready for patient ${v.name}.`);
+  save();renderDentalCons();
+}
+function dentAddOrder(kind){
+  const v=_dentSaveFields();const it=_dSel(kind==='lab'?'dc-lab':'dc-rad');if(!v||!it)return alert('Select an item first.');
+  const arr=kind==='lab'?(v.labs=v.labs||[]):(v.radiology=v.radiology||[]);
+  if(arr.some(x=>x.name===it.name&&!x.done))return alert(it.name+' is already requested.');
+  arr.push({id:(kind==='lab'?'L-':'R-')+Date.now().toString().slice(-6),name:it.name,price:getPrice(kind==='lab'?'Lab':'Rad',it.name,v,it.price),result:'',resultTime:'',resultBy:'',done:false});
+  _dEnsureFee(v);lg(v,kind==='lab'?'Lab Ordered':'Radiology Ordered',it.name);save();renderDentalCons();
+}
+function dentRemove(kind,i){
+  const v=_dentSaveFields();if(!v)return;
+  const arr={proc:v.procedures,rx:v.prescriptions,lab:v.labs,rad:v.radiology}[kind];if(!arr||!arr[i])return;
+  if(!confirm('Remove "'+arr[i].name+'"?'))return;
+  arr.splice(i,1);save();renderDentalCons();
+}
+function dentComplete(){
+  const v=_dentSaveFields();if(!v)return;
+  v.status='DISCHARGED';v.dischargeDate=new Date().toLocaleDateString();
+  _snapshotDischargeSummary(v);lg(v,'Discharged','Dental visit completed');
+  speak(`Patient ${v.name} has been discharged. Thank you for visiting Tali Medicals International.`);
+  save();window._dentVid=null;_showToast('✅ '+v.name+' — dental visit completed','#0891b2');
+  swDental('queue',document.querySelectorAll('#dental-tabs .st')[1]);
+}
+// Keep the dental queue current without a manual tab click
+function _refreshDentalIfOpen(){
+  const sec=document.getElementById('sec-dental'),qp=document.getElementById('dental-queue-panel');
+  if(sec&&sec.classList.contains('active')&&qp&&qp.style.display!=='none')renderDentalQueue();
+}
+setInterval(()=>{try{_refreshDentalIfOpen();}catch(e){}},15000);
 
 function openDentalConsModal(){
   showSection('reception');
